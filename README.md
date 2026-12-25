@@ -1,3 +1,4 @@
+[readme.md](https://github.com/user-attachments/files/36845396/readme.md)
 <div align="center">
 
 <!-- Cosmic Dark Header Banner -->
@@ -80,3 +81,85 @@ classDiagram
     }
     AbstractClass <|-- ConcreteClassA : inherits
     AbstractClass <|-- ConcreteClassB : inherits
+```
+
+### Core C++ Blueprint
+
+```cpp
+class GameAI {
+public:
+    // Template Method (Non-Virtual Interface): locks execution order
+    void takeTurn() {
+        collectResources();
+        buildStructures();
+        buildUnits();
+        if (shouldAttack()) attack(); // Hook decision
+        else defendBase();
+    }
+    virtual ~GameAI() = default;
+
+protected:
+    void collectResources() { /* shared invariant step */ }
+    virtual void buildStructures() = 0; // mandatory override
+    virtual void buildUnits() = 0;      // mandatory override
+    virtual bool shouldAttack() { return true; } // optional Hook
+    virtual void attack() = 0;
+    void defendBase() { /* fallback defense */ }
+};
+```
+
+---
+
+## 🗺️ Slide Roadmap
+
+| # | Slide | Key Focus & Interactive Element |
+| :---: | :--- | :--- |
+| **01** | **Title & Overview** | Cosmic Bento hero, course metadata & GitHub showcase card |
+| **02** | **Problem & Intuition** | Before/After comparison + interactive **Tea & Coffee** brewing Canvas |
+| **03** | **UML & Hollywood Principle** | Hub-and-Spoke architecture & Inversion of Control |
+| **04** | **C++ Anatomy** | Interactive inspector for `NVI`, `= 0`, `protected`, `Hook`, and `virtual ~Base()` |
+| **05** | **Game Engine Demo** | Live 2D Canvas battle arena (`OrcAI` vs `ElfAI`) synced with C++ execution |
+| **06** | **Science & Engineering Demo** | Live Oscilloscope pipeline (`Satellite CSV` & `EEG`) with noise-filter Hook |
+| **07** | **C++ Trap & Real World** | `Template Method` vs C++ `template`, Unreal/Qt/GoogleTest & trade-offs |
+| **08** | **Wrap-Up** | One-sentence takeaway, Q&A & GitHub showcase |
+
+---
+
+## ⌨️ Controls & Quick Start
+
+Run the deck directly via [**GitHub Pages**](https://yasinsheykhabdi.github.io/template-method/) or open `index.html` locally in **Google Chrome / Chromium** for optimal rendering and animations.
+
+| Shortcut | Action |
+| :---: | :--- |
+| `←` / `→` or `Space` | Navigate between slides |
+| `F` | Toggle Fullscreen mode |
+| `N` | Toggle Presenter Notes drawer |
+| `B` | Toggle live cosmic C++ background canvas |
+
+---
+
+<details>
+<summary><b>🇮🇷 معرفی کوتاه پروژه (فارسی)</b></summary>
+<div dir="rtl" align="right">
+<br />
+این مخزن شامل فایل ارائه تعاملی و گرافیکی <b>الگوی طراحی Template Method در زبان ++C</b> است که برای درس <b>برنامه‌سازی پیشرفته</b> (استاد نیکعهد) در دانشکده مهندسی کامپیوتر دانشگاه تربیت دبیر شهید رجایی تهران طراحی شده است. علاوه بر بررسی ساختار شی‌ءگرا و نکات کلیدی ++C (مانند NVI، توابع مجازی خالص، Hook و مخرب مجازی)، دو شبیه‌ساز گرافیکی زنده برای <b>هوش مصنوعی بازی</b> و <b>پردازش سیگنال علمی</b> با HTML5 Canvas در ارائه پیاده‌سازی شده است.
+</div>
+</details>
+
+---
+
+<div align="center">
+
+### 👨‍🎓 Author & Course Info
+
+**Yasin Sheykh-Abdi** — Computer Engineering, *Shahid Rajaee Teacher Training University*  
+Course: **Advanced Programming** · Instructor: **Prof. Nikahd**
+
+<a href="https://github.com/yasinsheykhabdi">
+  <img src="https://img.shields.io/badge/Explore_More_Projects-github.com%2Fyasinsheykhabdi-1E293B?style=for-the-badge&logo=github&logoColor=38BDF8" alt="Yasin Sheykh-Abdi GitHub" />
+</a>
+
+<!-- Cosmic Dark Footer Wave -->
+<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=0:1D4ED8,50:0F172A,100:050814&height=110&section=footer" alt="Footer" />
+
+</div>
