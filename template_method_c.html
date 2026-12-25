@@ -1,0 +1,2183 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الگوی طراحی Template Method در ++C | یاسین شیخ‌عبدی</title>
+
+  <!-- Google Fonts: Vazirmatn (Persian UI) & JetBrains Mono (C++ Code) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =====================================================================
+       1. DESIGN TOKENS — COSMIC DARK BENTO GRID (ZERO CLIPPING EDITION)
+       ===================================================================== */
+    :root {
+      --bg-deep: #05070e;
+      --bg-mid: #091021;
+      --card-bg: rgba(13, 18, 30, 0.88);
+      --card-border: rgba(148, 163, 184, 0.18);
+      --code-bg: rgba(6, 9, 17, 0.94);
+
+      --accent-blue: #60a5fa;
+      --accent-ice: #93c5fd;
+      --accent-cyan: #22d3ee;
+      --accent-purple: #c084fc;
+      --accent-emerald: #34d399;
+      --accent-amber: #fbbf24;
+      --accent-rose: #fb7185;
+
+      --text-main: #f1f5f9;
+      --text-body: #e2e8f0;
+      --text-muted: #94a3b8;
+
+      --font-fa: 'Vazirmatn', Tahoma, 'Segoe UI', system-ui, sans-serif;
+      --font-code: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+
+      --radius-bento: 18px;
+      --radius-inner: 12px;
+      --radius-pill: 999px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Strict full-viewport lock — zero page scroll, zero bottom clipping */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 12% 8%, #102042 0%, var(--bg-mid) 36%, var(--bg-deep) 100%);
+      color: var(--text-main);
+      font-family: var(--font-fa);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* Slim dark scrollbars for code panels */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.32); border-radius: 99px; }
+
+    /* =====================================================================
+       2. COSMIC ATMOSPHERE & LIVE C++ BACKGROUND CANVAS
+       ===================================================================== */
+    .cosmic-flare {
+      position: fixed;
+      top: -170px;
+      left: -130px;
+      width: 640px;
+      height: 640px;
+      background: radial-gradient(circle, rgba(147, 197, 253, 0.26) 0%, rgba(59, 130, 246, 0.11) 36%, transparent 72%);
+      filter: blur(22px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    #bg-canvas.hidden-bg { opacity: 0; }
+
+    /* =====================================================================
+       3. FLEX COLUMN SHELL (TOP HUD + STAGE + BOTTOM DOCK = 100dvh)
+       ===================================================================== */
+    .deck-shell {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100dvh;
+      padding: 10px 18px;
+      gap: 10px;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    /* Top Slim IDE/Compiler HUD Bar */
+    .top-hud {
+      flex: 0 0 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(10, 15, 28, 0.85);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 0 14px;
+    }
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .hud-file {
+      font-family: var(--font-code);
+      font-size: 0.78rem;
+      color: var(--accent-ice);
+      direction: ltr;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .hud-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+    }
+    .hud-compile {
+      font-family: var(--font-code);
+      font-size: 0.74rem;
+      color: var(--accent-emerald);
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      direction: ltr;
+      transition: all 0.2s ease;
+    }
+    .hud-compile.flash {
+      color: #ffffff;
+      background: rgba(59, 130, 246, 0.35);
+      border-color: var(--accent-ice);
+      box-shadow: 0 0 14px rgba(96, 165, 250, 0.45);
+    }
+    .hud-progress-track {
+      width: 110px;
+      height: 6px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 99px;
+      overflow: hidden;
+      direction: ltr;
+    }
+    .hud-progress-fill {
+      height: 100%;
+      width: 12.5%;
+      background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan));
+      border-radius: 99px;
+      transition: width 0.3s ease;
+    }
+    .hud-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-body);
+      font-family: var(--font-fa);
+      font-size: 0.74rem;
+      padding: 3px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .hud-btn:hover, .hud-btn.active {
+      border-color: var(--accent-ice);
+      background: rgba(96, 165, 250, 0.2);
+      color: #ffffff;
+    }
+
+    /* Main Slide Viewport — takes exact remaining height */
+    .slide-stage {
+      flex: 1 1 0;
+      min-height: 0;
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      gap: 12px;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    .slide.active {
+      display: grid;
+    }
+    .slide.active .bento-card {
+      animation: cardMorph 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .slide.active .bento-card:nth-child(2) { animation-delay: 0.04s; }
+    .slide.active .bento-card:nth-child(3) { animation-delay: 0.08s; }
+    .slide.active .bento-card:nth-child(4) { animation-delay: 0.12s; }
+    .slide.active .bento-card:nth-child(5) { animation-delay: 0.16s; }
+
+    @keyframes cardMorph {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Bottom Glass Dock — inside flex column, NEVER overlaps content */
+    .bottom-dock {
+      flex: 0 0 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(10, 15, 28, 0.88);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 0 16px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    /* =====================================================================
+       4. BENTO CARD SYSTEM & TYPOGRAPHY SCALE
+       ===================================================================== */
+    .bento-card {
+      position: relative;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-bento);
+      padding: clamp(12px, 1.5vh, 18px) clamp(14px, 1.5vw, 20px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 30px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.22s ease;
+    }
+    .bento-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(400px circle at var(--mx, -200px) var(--my, -200px), rgba(147, 197, 253, 0.14), transparent 55%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 0;
+    }
+    .bento-card:hover::before { opacity: 1; }
+    .bento-card:hover { border-color: rgba(147, 197, 253, 0.34); }
+    .bento-card > * { position: relative; z-index: 1; }
+
+    /* Hardware Wireframe Watermark */
+    .hw-wire {
+      position: absolute;
+      pointer-events: none;
+      z-index: 0 !important;
+      opacity: 0.12;
+      color: var(--accent-ice);
+    }
+
+    /* Signature Frosted Ice-Blue GitHub CTA Card */
+    .bento-ice {
+      background: linear-gradient(135deg, #c7dcff 0%, #8fb8ff 45%, #dbeafe 100%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      color: #0b1220;
+      box-shadow: 0 12px 34px rgba(59, 130, 246, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+    .bento-ice::before {
+      background: radial-gradient(360px circle at var(--mx, -200px) var(--my, -200px), rgba(255, 255, 255, 0.55), transparent 55%);
+    }
+    .ice-cta-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #060a14;
+      color: #f8fafc;
+      text-decoration: none;
+      padding: 8px 10px 8px 16px;
+      border-radius: var(--radius-pill);
+      font-family: var(--font-code);
+      font-size: clamp(0.78rem, 0.95vw, 0.9rem);
+      font-weight: 600;
+      direction: ltr;
+      box-shadow: 0 8px 22px rgba(4, 6, 12, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .ice-cta-pill:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(4, 6, 12, 0.65);
+    }
+    .ice-cta-arrow {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: #060a14;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    /* Responsive Classroom-Readable Typography */
+    .hero-h1 {
+      font-size: clamp(1.85rem, 3vw, 2.95rem);
+      font-weight: 900;
+      line-height: 1.25;
+      background: linear-gradient(130deg, #ffffff 12%, #bae6fd 58%, #60a5fa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .slide-h2 {
+      font-size: clamp(1.25rem, 1.85vw, 1.8rem);
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .slide-h2 .grad {
+      background: linear-gradient(120deg, #ffffff 15%, #93c5fd 70%, #60a5fa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .card-title {
+      font-size: clamp(1.02rem, 1.28vw, 1.32rem);
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .body-text {
+      font-size: clamp(0.88rem, 1.04vw, 1.06rem);
+      line-height: 1.62;
+      color: var(--text-body);
+    }
+    .muted-text {
+      font-size: clamp(0.82rem, 0.94vw, 0.95rem);
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      font-size: clamp(0.75rem, 0.88vw, 0.88rem);
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-main);
+    }
+    .pill.blue { background: rgba(96, 165, 250, 0.15); border-color: rgba(96, 165, 250, 0.38); color: var(--accent-ice); }
+    .pill.emerald { background: rgba(52, 211, 153, 0.15); border-color: rgba(52, 211, 153, 0.38); color: var(--accent-emerald); }
+    .pill.purple { background: rgba(192, 132, 252, 0.15); border-color: rgba(192, 132, 252, 0.38); color: var(--accent-purple); }
+    .pill.amber { background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.38); color: var(--accent-amber); }
+    .pill.rose { background: rgba(251, 113, 133, 0.15); border-color: rgba(251, 113, 133, 0.38); color: var(--accent-rose); }
+
+    /* =====================================================================
+       5. C++ CODE PANEL (FLEXIBLE, SCROLLABLE, HIGH-CONTRAST)
+       ===================================================================== */
+    .code-panel {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--code-bg);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: var(--radius-inner);
+      overflow: hidden;
+    }
+    .code-head {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: var(--font-code);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      direction: ltr;
+    }
+    .mac-dots { display: flex; gap: 5px; }
+    .mac-dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); }
+    .code-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px 0;
+      font-family: var(--font-code);
+      font-size: clamp(0.78rem, 0.92vw, 0.94rem);
+      line-height: 1.55;
+      direction: ltr;
+      text-align: left;
+      user-select: text;
+    }
+    .cl {
+      display: flex;
+      padding: 1.5px 12px;
+      border-left: 3px solid transparent;
+      white-space: pre;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .cl .ln {
+      width: 24px;
+      min-width: 24px;
+      color: #475569;
+      text-align: right;
+      margin-right: 12px;
+      user-select: none;
+    }
+    .cl.hl-blue { background: rgba(96, 165, 250, 0.18); border-left-color: var(--accent-blue); }
+    .cl.hl-emerald { background: rgba(52, 211, 153, 0.18); border-left-color: var(--accent-emerald); }
+    .cl.hl-purple { background: rgba(192, 132, 252, 0.2); border-left-color: var(--accent-purple); }
+    .cl.hl-amber { background: rgba(251, 191, 36, 0.2); border-left-color: var(--accent-amber); }
+    .cl.hl-rose { background: rgba(251, 113, 133, 0.18); border-left-color: var(--accent-rose); }
+    .cl.hl-live {
+      background: rgba(59, 130, 246, 0.28);
+      border-left-color: #ffffff;
+      box-shadow: inset 0 0 14px rgba(96, 165, 250, 0.25);
+    }
+
+    .kw { color: #c084fc; font-weight: 600; }
+    .ty { color: #38bdf8; }
+    .fn { color: #60a5fa; }
+    .st { color: #fbbf24; }
+    .cm { color: #64748b; font-style: italic; }
+    .nm { color: #34d399; }
+
+    /* =====================================================================
+       6. SLIDE-SPECIFIC FULL-HEIGHT BENTO GRIDS
+       ===================================================================== */
+    /* Slide 1: 12-col x 2-row (58% / 42%) */
+    .slide-1 {
+      grid-template-columns: repeat(12, 1fr);
+      grid-template-rows: 58fr 42fr;
+    }
+
+    /* Slides with Top Header Row + Content Row */
+    .slide-with-bar {
+      grid-template-rows: auto 1fr;
+    }
+    .slide-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 4px;
+      min-height: 0;
+    }
+
+    /* Interactive Controls & Toggles */
+    .seg-toggle {
+      display: inline-flex;
+      background: rgba(6, 9, 17, 0.9);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+      gap: 4px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-fa);
+      font-size: clamp(0.78rem, 0.9vw, 0.9rem);
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .seg-btn.active {
+      background: rgba(96, 165, 250, 0.22);
+      color: #ffffff;
+      border: 1px solid rgba(147, 197, 253, 0.55);
+      box-shadow: 0 0 12px rgba(96, 165, 250, 0.3);
+    }
+
+    .ctrl-btn {
+      padding: 5px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      font-family: var(--font-fa);
+      font-size: clamp(0.76rem, 0.86vw, 0.86rem);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .ctrl-btn:hover { border-color: var(--accent-ice); }
+    .ctrl-btn.active {
+      background: rgba(96, 165, 250, 0.22);
+      border-color: var(--accent-ice);
+      color: #ffffff;
+    }
+    .ctrl-btn.run {
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      border-color: #93c5fd;
+      color: #ffffff;
+      font-weight: 800;
+      box-shadow: 0 0 16px rgba(59, 130, 246, 0.45);
+    }
+
+    .hook-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(0.76rem, 0.86vw, 0.86rem);
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .sw-track {
+      width: 36px;
+      height: 18px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.35);
+      position: relative;
+      transition: background 0.2s ease;
+    }
+    .sw-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.2s ease;
+    }
+    .sw-track.on { background: var(--accent-amber); }
+    .sw-track.on::after { transform: translateX(-18px); }
+
+    /* Slide 4 Glowing Tech Tiles */
+    .tech-tile {
+      text-align: right;
+      background: rgba(6, 9, 17, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 13px;
+      padding: 10px 12px;
+      color: var(--text-muted);
+      font-family: var(--font-fa);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tech-tile:hover { border-color: rgba(147, 197, 253, 0.4); color: var(--text-main); }
+    .tech-tile.active {
+      background: rgba(15, 23, 42, 0.96);
+      color: #ffffff;
+      border: 1.5px solid #e0f2fe;
+      box-shadow: 0 0 18px rgba(147, 197, 253, 0.35);
+    }
+    .tech-tile code {
+      font-family: var(--font-code);
+      font-size: 0.76rem;
+      color: var(--accent-ice);
+      direction: ltr;
+    }
+
+    /* Live Canvas Container (Slides 5 & 6) */
+    .canvas-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: #060a14;
+    }
+    .canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .stdout-strip {
+      flex: 0 0 auto;
+      margin-top: 8px;
+      background: rgba(4, 6, 12, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-family: var(--font-code);
+      font-size: 0.76rem;
+      direction: ltr;
+      text-align: left;
+      color: var(--accent-emerald);
+      line-height: 1.45;
+      min-height: 44px;
+      max-height: 52px;
+      overflow-y: auto;
+    }
+
+    /* Pipeline Stage Pills (Slide 6) */
+    .pipe-stages {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+      direction: ltr;
+    }
+    .pipe-step {
+      text-align: center;
+      padding: 5px 4px;
+      border-radius: 9px;
+      font-family: var(--font-code);
+      font-size: 0.7rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-muted);
+      transition: all 0.22s ease;
+    }
+    .pipe-step.active-base { background: rgba(52, 211, 153, 0.18); border-color: var(--accent-emerald); color: var(--accent-emerald); }
+    .pipe-step.active-sub { background: rgba(96, 165, 250, 0.22); border-color: var(--accent-ice); color: #ffffff; }
+    .pipe-step.active-hook { background: rgba(251, 191, 36, 0.2); border-color: var(--accent-amber); color: var(--accent-amber); }
+    .pipe-step.active-skip { border-style: dashed; border-color: var(--accent-rose); color: var(--accent-rose); }
+
+    /* Accordion Q&A (Slide 8) */
+    .qa-item {
+      background: rgba(6, 9, 17, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s ease;
+    }
+    .qa-item.open { border-color: var(--accent-ice); }
+    .qa-q {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-family: var(--font-fa);
+      font-size: clamp(0.86rem, 1vw, 1rem);
+      font-weight: 700;
+      padding: 9px 14px;
+      text-align: right;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .qa-a {
+      display: none;
+      padding: 0 14px 10px 14px;
+      font-size: clamp(0.82rem, 0.92vw, 0.92rem);
+      line-height: 1.55;
+      color: var(--accent-ice);
+    }
+    .qa-item.open .qa-a { display: block; }
+
+    /* Bottom Dock Controls */
+    .dock-group { display: flex; align-items: center; gap: 8px; }
+    .dock-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-main);
+      font-family: var(--font-fa);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .dock-btn:hover:not(:disabled) { border-color: var(--accent-ice); background: rgba(96, 165, 250, 0.2); }
+    .dock-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .dock-dots { display: flex; align-items: center; gap: 6px; direction: ltr; }
+    .dock-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.35);
+      border: none;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+    .dock-dot.active {
+      width: 24px;
+      background: var(--accent-ice);
+      box-shadow: 0 0 10px rgba(147, 197, 253, 0.65);
+    }
+    .dock-timer {
+      font-family: var(--font-code);
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--accent-emerald);
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      direction: ltr;
+    }
+    .dock-timer.warn { color: var(--accent-amber); border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.15); }
+    .dock-timer.over { color: var(--accent-rose); border-color: rgba(251, 113, 133, 0.55); background: rgba(251, 113, 133, 0.18); }
+
+    /* Presenter Notes Drawer */
+    .notes-drawer {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(150%);
+      width: min(92vw, 900px);
+      z-index: 50;
+      background: rgba(8, 13, 26, 0.96);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(147, 197, 253, 0.45);
+      box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.65);
+      border-radius: 18px;
+      padding: 16px 20px;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .notes-drawer.open { transform: translateX(-50%) translateY(0); }
+
+    /* Beverage Step Pills (Slide 2) */
+    .bev-step {
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-muted);
+      transition: all 0.22s ease;
+    }
+    .bev-step.lit {
+      background: rgba(96, 165, 250, 0.2);
+      border-color: var(--accent-ice);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(96, 165, 250, 0.3);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cosmic Flare & Starry C++ Background Canvas -->
+  <div class="cosmic-flare" aria-hidden="true"></div>
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Full-Viewport Flex Column Shell (Zero Clipping) -->
+  <div class="deck-shell">
+
+    <!-- 1. TOP SLIM IDE/COMPILER HUD -->
+    <header class="top-hud">
+      <div class="hud-left">
+        <span class="hud-file"><span class="hud-dot"></span><span id="hud-filename">01_intro.cpp</span></span>
+        <div class="hud-progress-track"><div class="hud-progress-fill" id="hud-progress"></div></div>
+      </div>
+
+      <div class="hud-compile" id="hud-compile">g++ -std=c++20 01_intro.cpp -o demo &amp;&amp; ./demo [OK]</div>
+
+      <div class="hud-right">
+        <button class="hud-btn active" id="top-bg" title="پس‌زمینه زنده (B)">پس‌زمینه (B)</button>
+        <button class="hud-btn" id="top-notes" title="یادداشت ارائه‌دهنده (N)">یادداشت (N)</button>
+        <button class="hud-btn" id="top-fs" title="تمام‌صفحه (F)">تمام‌صفحه (F)</button>
+      </div>
+    </header>
+
+    <!-- 2. MAIN SLIDE STAGE (FLEX: 1 1 0) -->
+    <main class="slide-stage">
+
+      <!-- =================================================================
+           SLIDE 1: معرفی و صفحه عنوان (COSMIC BENTO HERO)
+           ================================================================= -->
+      <section class="slide slide-1 active" data-file="01_intro.cpp">
+        <!-- Top-Right Wide Hero Card (8 cols) -->
+        <div class="bento-card" style="grid-column: span 8; gap: 10px;">
+          <svg class="hw-wire" style="left: 16px; top: 14px; width: 150px;" viewBox="0 0 180 120" fill="none" stroke="currentColor" stroke-width="1.4">
+            <rect x="24" y="12" width="132" height="78" rx="8"/>
+            <rect x="32" y="20" width="116" height="62" rx="3"/>
+            <path d="M10 96 H170 L162 108 H18 Z"/>
+          </svg>
+
+          <div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <span class="pill blue">C++20 OOP</span>
+              <span class="pill emerald">ارائه زیر ۱۰ دقیقه</span>
+              <span class="pill purple">شبیه‌سازی گرافیکی زنده</span>
+            </div>
+            <h1 class="hero-h1">الگوی طراحی Template Method در ++C</h1>
+            <div style="font-family:var(--font-code); font-size:0.88rem; color:var(--accent-ice); direction:ltr; text-align:right; margin-top:4px;">
+              Behavioral Design Pattern • Non-Virtual Interface (NVI)
+            </div>
+          </div>
+
+          <div class="code-panel" style="max-height: 150px;">
+            <div class="code-head">
+              <div class="mac-dots"><span></span><span></span><span></span></div>
+              <span>TemplateSkeleton.hpp</span>
+            </div>
+            <div class="code-body" style="padding: 6px 0; font-size: 0.82rem;">
+              <div class="cl hl-blue"><span class="ln">1</span><span class="kw">void</span> <span class="fn">prepareRecipe</span>() { <span class="cm">// اسکلت ثابت و غیرقابل‌تغییر</span></div>
+              <div class="cl"><span class="ln">2</span>  <span class="fn">boilWater</span>();  <span class="fn">brew</span>();  <span class="fn">pourInCup</span>();</div>
+              <div class="cl"><span class="ln">3</span>  <span class="kw">if</span> (<span class="fn">customerWantsExtras</span>()) <span class="fn">addCondiments</span>();</div>
+              <div class="cl"><span class="ln">4</span>}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Left Signature Frosted Ice-Blue GitHub Card (4 cols) -->
+        <div class="bento-card bento-ice" style="grid-column: span 4; align-items: center; text-align: center; justify-content: space-around;">
+          <svg width="52" height="52" viewBox="0 0 24 24" fill="#060a14" aria-label="GitHub">
+            <path d="M12 0.3a12 12 0 0 0-3.8 23.4c0.6 0.1 0.8-0.3 0.8-0.6v-2.2c-3.3 0.7-4-1.6-4-1.6-0.5-1.4-1.3-1.8-1.3-1.8-1.1-0.7 0.1-0.7 0.1-0.7 1.2 0.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 0.1-0.8 0.4-1.3 0.8-1.6-2.7-0.3-5.5-1.3-5.5-5.9 0-1.3 0.5-2.4 1.2-3.2-0.1-0.3-0.5-1.5 0.1-3.2 0 0 1-0.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2 0.6 1.7 0.2 2.9 0.1 3.2 0.8 0.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9 0.4 0.4 0.8 1.1 0.8 2.2v3.3c0.3 0.3 0.2 0.7 0.8 0.6A12 12 0 0 0 12 0.3z"/>
+          </svg>
+          <div>
+            <div style="font-size: clamp(1.25rem, 1.6vw, 1.55rem); font-weight: 900;">یاسین شیخ‌عبدی</div>
+            <div style="font-size: 0.9rem; font-weight: 700; opacity: 0.8;">مهندسی کامپیوتر • ترم دوم</div>
+            <div style="font-size: 0.82rem; opacity: 0.78; margin-top: 4px;">پروژه‌ها، سورس‌کدها و رزومه من را در گیت‌هاب ببینید</div>
+          </div>
+          <a class="ice-cta-pill" href="https://github.com/yasinsheykhabdi" target="_blank" rel="noopener noreferrer">
+            <span>github.com/yasinsheykhabdi</span>
+            <span class="ice-cta-arrow">↗</span>
+          </a>
+        </div>
+
+        <!-- Bottom-Right: University & Course (4 cols) -->
+        <div class="bento-card" style="grid-column: span 4;">
+          <svg class="hw-wire" style="left: 12px; bottom: 10px; width: 78px;" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="18" y="18" width="28" height="28" rx="4"/>
+            <path d="M24 10v8M32 10v8M40 10v8M24 46v8M32 46v8M40 46v8M10 24h8M10 32h8M10 40h8M46 24h8M46 32h8M46 40h8"/>
+          </svg>
+          <div class="card-title" style="color: var(--accent-ice);">🎓 مشخصات دانشگاهی</div>
+          <div class="body-text" style="font-weight: 800;">دانشگاه تربیت دبیر شهید رجایی تهران</div>
+          <div style="display:flex; flex-direction:column; gap:5px; margin-top:6px;">
+            <span class="pill" style="width:fit-content;">📚 درس: برنامه‌سازی پیشرفته</span>
+            <span class="pill amber" style="width:fit-content;">👨‍🏫 استاد: جناب آقای مهندس نیکعهد</span>
+          </div>
+        </div>
+
+        <!-- Bottom-Center: 4-Step Visual Roadmap (4 cols) -->
+        <div class="bento-card" style="grid-column: span 4;">
+          <div class="card-title" style="color: var(--accent-emerald);">🗺️ نقشه راه ارائه</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; flex:1; align-content:center;">
+            <div class="bev-step lit" style="font-size:0.8rem;">۱. صورت مسئله و شهود</div>
+            <div class="bev-step" style="font-size:0.8rem; color:var(--text-body);">۲. معماری UML و ++C</div>
+            <div class="bev-step" style="font-size:0.8rem; color:var(--text-body);">۳. اجرای زنده بازی و علم</div>
+            <div class="bev-step" style="font-size:0.8rem; color:var(--text-body);">۴. کاربرد واقعی و Q&amp;A</div>
+          </div>
+        </div>
+
+        <!-- Bottom-Left: Chrome Badge & Shortcuts (4 cols) -->
+        <div class="bento-card" style="grid-column: span 4;">
+          <svg class="hw-wire" style="left: 10px; bottom: 8px; width: 110px;" viewBox="0 0 140 48" fill="none" stroke="currentColor" stroke-width="1.3">
+            <rect x="4" y="4" width="132" height="40" rx="6"/>
+            <rect x="12" y="12" width="14" height="8" rx="2"/><rect x="30" y="12" width="14" height="8" rx="2"/>
+            <rect x="48" y="12" width="14" height="8" rx="2"/><rect x="66" y="12" width="14" height="8" rx="2"/>
+            <rect x="84" y="12" width="14" height="8" rx="2"/><rect x="102" y="12" width="24" height="8" rx="2"/>
+            <rect x="34" y="28" width="70" height="8" rx="2"/>
+          </svg>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <svg width="32" height="32" viewBox="0 0 48 48" aria-label="Chrome">
+              <circle cx="24" cy="24" r="21" fill="#4285F4"/>
+              <path d="M24 3A21 21 0 0 1 42.2 13.5H24A10.5 10.5 0 0 0 14.9 18.8L5.8 3.1A21 21 0 0 1 24 3Z" fill="#EA4335"/>
+              <path d="M42.2 13.5A21 21 0 0 1 24 45L33.1 29.3A10.5 10.5 0 0 0 24 13.5H42.2Z" fill="#FBBC05"/>
+              <path d="M24 45A21 21 0 0 1 5.8 13.5L14.9 29.3A10.5 10.5 0 0 0 33.1 29.3L24 45Z" fill="#34A853"/>
+              <circle cx="24" cy="24" r="9.5" fill="#fff"/>
+              <circle cx="24" cy="24" r="7.5" fill="#4285F4"/>
+            </svg>
+            <div>
+              <div style="font-weight:800; font-size:0.95rem;">بهینه برای Google Chrome</div>
+              <div class="muted-text" style="font-size:0.76rem;">Chromium / Edge Hardware Canvas</div>
+            </div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
+            <span class="pill" style="font-size:0.74rem; padding:3px 9px;">←/→ اسلاید</span>
+            <span class="pill" style="font-size:0.74rem; padding:3px 9px;">N یادداشت</span>
+            <span class="pill" style="font-size:0.74rem; padding:3px 9px;">F تمام‌صفحه</span>
+            <span class="pill" style="font-size:0.74rem; padding:3px 9px;">B پس‌زمینه</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 2: صورت مسئله و مثال شهودی (ماشین تعاملی چای و قهوه)
+           ================================================================= -->
+      <section class="slide slide-with-bar" data-file="02_problem_beverage.cpp">
+        <div class="slide-bar">
+          <h2 class="slide-h2"><span>☕</span> <span class="grad">صورت مسئله و مثال شهودی (چای و قهوه)</span></h2>
+          <div class="seg-toggle">
+            <button class="seg-btn active" id="s2-btn-before">❌ بدون الگو (کد تکراری)</button>
+            <button class="seg-btn" id="s2-btn-after">✅ با الگوی Template Method</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1.05fr; gap:12px; min-height:0;">
+          <!-- Right Pane: Interactive Graphical Beverage Machine -->
+          <div class="bento-card" style="gap: 10px;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+              <div style="display:flex; gap:6px;">
+                <button class="ctrl-btn active" id="bev-coffee">☕ قهوه (Coffee)</button>
+                <button class="ctrl-btn" id="bev-tea">🍵 چای (Tea)</button>
+              </div>
+              <div class="hook-switch" id="bev-hook-btn">
+                <span>افزودنی (Hook):</span>
+                <div class="sw-track on" id="bev-hook-sw"></div>
+              </div>
+              <button class="ctrl-btn run" id="bev-run">▶ دم کردن</button>
+            </div>
+
+            <!-- Interactive SVG Mug & Steam Animation -->
+            <div style="flex:1; min-height:0; display:flex; align-items:center; justify-content:center; gap:18px; background:rgba(6,9,17,0.75); border:1px solid rgba(148,163,184,0.14); border-radius:14px; padding:10px;">
+              <svg viewBox="0 0 180 170" width="165" height="155" aria-label="ماشین دم‌آوری نوشیدنی">
+                <!-- Steam lines -->
+                <g id="mug-steam" opacity="0" style="transition: opacity 0.4s;">
+                  <path d="M62 42 Q56 28 64 16" stroke="#93c5fd" stroke-width="3" fill="none" stroke-linecap="round"/>
+                  <path d="M84 38 Q78 24 86 12" stroke="#bae6fd" stroke-width="3" fill="none" stroke-linecap="round"/>
+                  <path d="M106 42 Q100 28 108 16" stroke="#93c5fd" stroke-width="3" fill="none" stroke-linecap="round"/>
+                </g>
+                <!-- Mug Body -->
+                <rect x="42" y="52" width="84" height="96" rx="14" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
+                <path d="M126 70 H142 C152 70 152 118 142 118 H126" fill="none" stroke="#64748b" stroke-width="4"/>
+                <!-- Liquid Fill -->
+                <clipPath id="mugClip"><rect x="45" y="55" width="78" height="90" rx="11"/></clipPath>
+                <rect id="mug-liquid" x="45" y="145" width="78" height="0" fill="#92400e" clip-path="url(#mugClip)" style="transition: all 0.55s ease;"/>
+                <!-- Condiment (Lemon or Sugar Cubes) -->
+                <g id="mug-extra" opacity="0" style="transition: opacity 0.4s;">
+                  <circle id="extra-lemon" cx="84" cy="72" r="11" fill="#fde047" stroke="#eab308" stroke-width="2" style="display:none;"/>
+                  <g id="extra-sugar">
+                    <rect x="68" y="64" width="12" height="12" rx="2" fill="#f8fafc"/>
+                    <rect x="84" y="68" width="12" height="12" rx="2" fill="#e2e8f0"/>
+                  </g>
+                </g>
+              </svg>
+
+              <div style="display:flex; flex-direction:column; gap:7px; flex:1;">
+                <div class="bev-step" id="bs-1">۱. جوشاندن آب (ثابت در پایه)</div>
+                <div class="bev-step" id="bs-2">۲. عصاره‌گیری / دم کردن (زیرکلاس)</div>
+                <div class="bev-step" id="bs-3">۳. ریختن در فنجان (ثابت در پایه)</div>
+                <div class="bev-step" id="bs-4">۴. افزودن شکر / لیمو (Hook اختیاری)</div>
+              </div>
+            </div>
+
+            <div style="background:rgba(52,211,153,0.1); border:1px solid rgba(52,211,153,0.3); border-radius:11px; padding:8px 12px; font-size:0.86rem;">
+              <strong style="color:var(--accent-emerald);">اصل DRY (Don't Repeat Yourself):</strong>
+              مراحل ۱ و ۳ دقیقاً مشترک‌اند؛ با انتقال آن‌ها به کلاس پایه، از کپی-پیست کد جلوگیری می‌کنیم.
+            </div>
+          </div>
+
+          <!-- Left Pane: C++ Code Comparison -->
+          <div class="bento-card" style="gap: 8px;">
+            <div class="card-title" id="s2-code-title" style="color: var(--accent-rose);">⚠️ مشکل: تکرار کد در Tea و Coffee</div>
+            <div class="code-panel">
+              <div class="code-head">
+                <div class="mac-dots"><span></span><span></span><span></span></div>
+                <span id="s2-code-file">DuplicatedCode.cpp</span>
+              </div>
+              <div class="code-body" id="s2-code-body"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 3: ساختار UML و اصل هالیوود (INTERACTIVE HUB-AND-SPOKE)
+           ================================================================= -->
+      <section class="slide slide-with-bar" data-file="03_uml_hollywood.cpp">
+        <div class="slide-bar">
+          <h2 class="slide-h2"><span>📐</span> <span class="grad">ساختار UML و اصل هالیوود</span></h2>
+          <span class="pill blue">روی هر گره کلیک کنید</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 7fr 5fr; gap:12px; min-height:0;">
+          <!-- Left/Main 7 cols: Glowing Hub-and-Spoke SVG -->
+          <div class="bento-card" style="gap: 10px;">
+            <div style="flex:1; min-height:0; display:flex; align-items:center; justify-content:center;">
+              <svg viewBox="0 0 580 280" style="width:100%; height:100%; max-height:310px;" aria-label="نمودار Hub-and-Spoke">
+                <defs>
+                  <linearGradient id="hubGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#60a5fa"/>
+                    <stop offset="100%" stop-color="#2563eb"/>
+                  </linearGradient>
+                  <filter id="glowBlue">
+                    <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#3b82f6" flood-opacity="0.8"/>
+                  </filter>
+                </defs>
+
+                <!-- Glowing Curved Connectors -->
+                <path id="path-fixed" d="M290 140 C215 140, 200 60, 142 60" stroke="#34d399" stroke-width="2.5" fill="none" stroke-opacity="0.7"/>
+                <path id="path-prim"  d="M290 140 C215 140, 200 220, 142 220" stroke="#60a5fa" stroke-width="2.5" fill="none" stroke-opacity="0.7"/>
+                <path id="path-hook"  d="M290 140 C365 140, 380 60, 438 60" stroke="#fbbf24" stroke-width="2.5" fill="none" stroke-opacity="0.7"/>
+                <path id="path-sub"   d="M290 140 C365 140, 380 220, 438 220" stroke="#c084fc" stroke-width="2.5" fill="none" stroke-opacity="0.7"/>
+
+                <!-- Satellite Nodes -->
+                <g class="hub-node" data-hub="fixed" style="cursor:pointer;">
+                  <rect x="12" y="30" width="134" height="60" rx="14" fill="#0c1222" stroke="#34d399" stroke-width="2"/>
+                  <text x="79" y="55" text-anchor="middle" fill="#34d399" font-family="JetBrains Mono" font-size="12" font-weight="700">Fixed Steps</text>
+                  <text x="79" y="75" text-anchor="middle" fill="#cbd5e1" font-family="Vazirmatn" font-size="11">مراحل ثابت در پایه</text>
+                </g>
+
+                <g class="hub-node" data-hub="prim" style="cursor:pointer;">
+                  <rect x="12" y="190" width="134" height="60" rx="14" fill="#0c1222" stroke="#60a5fa" stroke-width="2"/>
+                  <text x="79" y="215" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono" font-size="11.5" font-weight="700">Primitive (= 0)</text>
+                  <text x="79" y="235" text-anchor="middle" fill="#cbd5e1" font-family="Vazirmatn" font-size="11">توابع مجازی خالص</text>
+                </g>
+
+                <g class="hub-node" data-hub="hook" style="cursor:pointer;">
+                  <rect x="434" y="30" width="134" height="60" rx="14" fill="#0c1222" stroke="#fbbf24" stroke-width="2"/>
+                  <text x="501" y="55" text-anchor="middle" fill="#fbbf24" font-family="JetBrains Mono" font-size="12" font-weight="700">Hook Methods</text>
+                  <text x="501" y="75" text-anchor="middle" fill="#cbd5e1" font-family="Vazirmatn" font-size="11">مراحل اختیاری</text>
+                </g>
+
+                <g class="hub-node" data-hub="sub" style="cursor:pointer;">
+                  <rect x="434" y="190" width="134" height="60" rx="14" fill="#0c1222" stroke="#c084fc" stroke-width="2"/>
+                  <text x="501" y="215" text-anchor="middle" fill="#d8b4fe" font-family="JetBrains Mono" font-size="11.5" font-weight="700">ConcreteClass</text>
+                  <text x="501" y="235" text-anchor="middle" fill="#cbd5e1" font-family="Vazirmatn" font-size="11">زیرکلاس پیاده‌ساز</text>
+                </g>
+
+                <!-- Central Glowing Hub -->
+                <g class="hub-node" data-hub="center" style="cursor:pointer;">
+                  <rect x="210" y="92" width="160" height="96" rx="22" fill="url(#hubGrad)" filter="url(#glowBlue)"/>
+                  <text x="290" y="126" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono" font-size="13" font-weight="800">AbstractClass</text>
+                  <text x="290" y="148" text-anchor="middle" fill="#e0f2fe" font-family="JetBrains Mono" font-size="11">templateMethod()</text>
+                  <text x="290" y="170" text-anchor="middle" fill="#bfdbfe" font-family="Vazirmatn" font-size="11">کنترل‌کننده اسکلت</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Live Node Inspector Bar -->
+            <div style="background:rgba(96,165,250,0.1); border:1px solid rgba(147,197,253,0.3); border-radius:12px; padding:10px 14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <strong id="hub-title" style="color:var(--accent-ice); font-size:0.98rem;">🔷 AbstractClass::templateMethod()</strong>
+                <code id="hub-syntax" style="font-family:var(--font-code); font-size:0.78rem; color:var(--accent-amber); direction:ltr;">public: void templateMethod()</code>
+              </div>
+              <p id="hub-desc" class="body-text" style="font-size:0.88rem;">
+                هسته مرکزی الگوست. ترتیب دقیق اجرای مراحل را قفل می‌کند، مراحل ثابت را خودش اجرا می‌کند و برای مراحل متغیر، زیرکلاس‌ها را صدا می‌زند.
+              </p>
+            </div>
+          </div>
+
+          <!-- Right 5 cols: 2 Stacked Rich Cards -->
+          <div style="display:grid; grid-template-rows: 1fr 1fr; gap:12px; min-height:0;">
+            <div class="bento-card" style="border-color:rgba(251,191,36,0.38); background:linear-gradient(145deg, rgba(251,191,36,0.1), rgba(13,18,30,0.92));">
+              <div class="card-title" style="color:var(--accent-amber);">🎬 اصل هالیوود (Hollywood Principle)</div>
+              <div style="font-size:1.05rem; font-weight:800; color:#fff;">«با ما تماس نگیر، خودمان با تو تماس می‌گیریم!»</div>
+              <div style="display:flex; align-items:center; justify-content:center; gap:10px; padding:8px; border-radius:10px; background:rgba(6,9,17,0.75); direction:ltr; font-family:var(--font-code); font-size:0.84rem;">
+                <span class="pill blue">Base Class</span>
+                <span style="color:var(--accent-amber); font-weight:900;">── calls ──▶</span>
+                <span class="pill purple">Derived Class</span>
+              </div>
+              <p class="muted-text">وارونگی کنترل (IoC): کلاس پایه کنترل جریان را در دست دارد و در زمان مناسب متدهای زیرکلاس را صدا می‌زند.</p>
+            </div>
+
+            <div class="bento-card">
+              <div class="card-title" style="color:var(--accent-emerald);">⚡ چرا در ++C قدرتمند است؟</div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div class="body-text" style="font-size:0.9rem;">🔒 <strong>قفل ترتیب اجرا:</strong> زیرکلاس نمی‌تواند ساختار اصلی را دور بزند.</div>
+                <div class="body-text" style="font-size:0.9rem;">🧬 <strong>چندریختی زمان اجرا:</strong> استفاده تمیز از جدول مجازی (<code>vtable</code>).</div>
+                <div class="body-text" style="font-size:0.9rem;">♻️ <strong>حذف تکرار کد:</strong> منطق مشترک فقط یک‌بار نگهداری و دیباگ می‌شود.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 4: آناتومی کد ++C و نکات طلایی امتحانی
+           ================================================================= -->
+      <section class="slide slide-with-bar" data-file="04_cpp_anatomy.cpp">
+        <div class="slide-bar">
+          <h2 class="slide-h2"><span>🔬</span> <span class="grad">آناتومی کد ++C و نکات طلایی امتحانی</span></h2>
+          <span class="pill purple">روی هر کلیدواژه کلیک کنید</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 5fr 7fr; gap:12px; min-height:0;">
+          <!-- Right 5 cols: 5 Glowing Tech Tiles + Explanation -->
+          <div class="bento-card" style="gap: 8px;">
+            <div style="display:flex; flex-direction:column; gap:7px;">
+              <button class="tech-tile active" data-lines="3,4,5,6" data-hl="hl-blue" data-exp="متد قالب (prepareRecipe) عمداً virtual نوشته نشده (رویکرد NVI) تا هیچ زیرکلاسی نتواند ترتیب کلی مراحل الگوریتم را تغییر دهد.">
+                <span>🔒 متد قالب غیرمجازی</span><code>void prepareRecipe()</code>
+              </button>
+              <button class="tech-tile" data-lines="11,12" data-hl="hl-purple" data-exp="قرار دادن (= 0) کلاس Beverage را انتزاعی می‌کند و کامپایلر زیرکلاس‌ها را مجبور می‌کند این مراحل متغیر را پیاده‌سازی کنند.">
+                <span>⚡ تابع مجازی خالص</span><code>virtual ... = 0;</code>
+              </button>
+              <button class="tech-tile" data-lines="17,18" data-hl="hl-cyan" data-exp="کلیدواژه override در ++C مدرن از خطاهای تایپی جلوگیری می‌کند و به کامپایلر می‌گوید این تابع دقیقاً باید متد مجازی کلاس پایه را بازنویسی کند.">
+                <span>🎯 بازنویسی امن</span><code>override</code>
+              </button>
+              <button class="tech-tile" data-lines="8,9,10" data-hl="hl-emerald" data-exp="سطح دسترسی protected باعث می‌شود کد بیرونی (main) نتواند مراحل داخلی را خارج از نوبت صدا بزند؛ فقط کلاس پایه و زیرکلاس‌ها دسترسی دارند.">
+                <span>🛡️ کپسوله‌سازی مراحل</span><code>protected:</code>
+              </button>
+              <button class="tech-tile" data-lines="7" data-hl="hl-amber" data-exp="سؤال پرتکرار استاد: اگر شیء زیرکلاس را با اشاره‌گر پایه (Beverage*) حذف کنیم، نبود مخرب مجازی باعث نشت حافظه (Memory Leak) می‌شود.">
+                <span>🧹 مخرب مجازی</span><code>virtual ~Beverage()</code>
+              </button>
+            </div>
+
+            <div style="background:rgba(96,165,250,0.1); border:1px solid rgba(147,197,253,0.3); border-radius:12px; padding:10px 12px;">
+              <div style="font-size:0.8rem; color:var(--accent-ice); font-weight:800; margin-bottom:4px;">💡 دلیل مهندسی و پاسخ به استاد:</div>
+              <p id="s4-exp" class="body-text" style="font-size:0.88rem;">
+                متد قالب (prepareRecipe) عمداً virtual نوشته نشده (رویکرد NVI) تا هیچ زیرکلاسی نتواند ترتیب کلی مراحل الگوریتم را تغییر دهد.
+              </p>
+            </div>
+          </div>
+
+          <!-- Left 7 cols: Full Clean C++ Code -->
+          <div class="bento-card" style="padding: 12px;">
+            <div class="code-panel">
+              <div class="code-head">
+                <div class="mac-dots"><span></span><span></span><span></span></div>
+                <span>BeveragePattern.cpp — C++20</span>
+              </div>
+              <div class="code-body" id="s4-code">
+                <div class="cl" data-ln="1"><span class="ln">1</span><span class="kw">class</span> <span class="ty">Beverage</span> {</div>
+                <div class="cl" data-ln="2"><span class="ln">2</span><span class="kw">public</span>:</div>
+                <div class="cl hl-blue" data-ln="3"><span class="ln">3</span>  <span class="kw">void</span> <span class="fn">prepareRecipe</span>() { <span class="cm">// Non-Virtual Template</span></div>
+                <div class="cl hl-blue" data-ln="4"><span class="ln">4</span>    <span class="fn">boilWater</span>();  <span class="fn">brew</span>();  <span class="fn">pourInCup</span>();</div>
+                <div class="cl hl-blue" data-ln="5"><span class="ln">5</span>    <span class="kw">if</span> (<span class="fn">wantsExtras</span>()) <span class="fn">addCondiments</span>();</div>
+                <div class="cl hl-blue" data-ln="6"><span class="ln">6</span>  }</div>
+                <div class="cl" data-ln="7"><span class="ln">7</span>  <span class="kw">virtual</span> <span class="fn">~Beverage</span>() = <span class="kw">default</span>;</div>
+                <div class="cl" data-ln="8"><span class="ln">8</span><span class="kw">protected</span>:</div>
+                <div class="cl" data-ln="9"><span class="ln">9</span>  <span class="kw">void</span> <span class="fn">boilWater</span>() { cout &lt;&lt; <span class="st">"Boiling water\n"</span>; }</div>
+                <div class="cl" data-ln="10"><span class="ln">10</span>  <span class="kw">void</span> <span class="fn">pourInCup</span>() { cout &lt;&lt; <span class="st">"Pouring in cup\n"</span>; }</div>
+                <div class="cl" data-ln="11"><span class="ln">11</span>  <span class="kw">virtual void</span> <span class="fn">brew</span>() = <span class="nm">0</span>;</div>
+                <div class="cl" data-ln="12"><span class="ln">12</span>  <span class="kw">virtual void</span> <span class="fn">addCondiments</span>() = <span class="nm">0</span>;</div>
+                <div class="cl" data-ln="13"><span class="ln">13</span>  <span class="kw">virtual bool</span> <span class="fn">wantsExtras</span>() { <span class="kw">return true</span>; } <span class="cm">// Hook</span></div>
+                <div class="cl" data-ln="14"><span class="ln">14</span>};</div>
+                <div class="cl" data-ln="15"><span class="ln">15</span><span class="kw">class</span> <span class="ty">Tea</span> : <span class="kw">public</span> <span class="ty">Beverage</span> {</div>
+                <div class="cl" data-ln="16"><span class="ln">16</span><span class="kw">protected</span>:</div>
+                <div class="cl" data-ln="17"><span class="ln">17</span>  <span class="kw">void</span> <span class="fn">brew</span>() <span class="kw">override</span> { cout &lt;&lt; <span class="st">"Steeping tea\n"</span>; }</div>
+                <div class="cl" data-ln="18"><span class="ln">18</span>  <span class="kw">void</span> <span class="fn">addCondiments</span>() <span class="kw">override</span> { cout &lt;&lt; <span class="st">"Lemon\n"</span>; }</div>
+                <div class="cl" data-ln="19"><span class="ln">19</span>};</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 5: اجرای گرافیکی زنده ۱ — موتور بازی‌سازی (REAL 2D CANVAS)
+           ================================================================= -->
+      <section class="slide slide-with-bar" data-file="05_game_ai_arena.cpp">
+        <div class="slide-bar">
+          <h2 class="slide-h2"><span>🎮</span> <span class="grad">اجرای گرافیکی زنده ۱: موتور بازی (Game AI)</span></h2>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <button class="ctrl-btn active" id="g-orc">⚔️ OrcAI (تهاجمی)</button>
+            <button class="ctrl-btn" id="g-elf">🏹 ElfAI (جادویی)</button>
+            <div class="hook-switch" id="g-hook-btn">
+              <span>shouldAttack()</span>
+              <div class="sw-track on" id="g-hook-sw"></div>
+            </div>
+            <button class="ctrl-btn run" id="g-run">▶ اجرای گرافیکی</button>
+            <button class="ctrl-btn" id="g-step">⏭ گام بعدی</button>
+            <button class="ctrl-btn" id="g-reset">↺ ریست</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 48fr 52fr; gap:12px; min-height:0;">
+          <!-- Right Pane (48%): Synchronized C++ Code -->
+          <div class="bento-card" style="padding:12px; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-weight:800; font-size:0.92rem; color:var(--accent-ice);">کد همگام ++C</span>
+              <span class="pill blue" id="g-exec-badge" style="font-family:var(--font-code); font-size:0.74rem; direction:ltr;">Ready</span>
+            </div>
+            <div class="code-panel">
+              <div class="code-head">
+                <div class="mac-dots"><span></span><span></span><span></span></div>
+                <span>GameAI_Arena.cpp</span>
+              </div>
+              <div class="code-body" id="g-code">
+                <div class="cl" data-gstep="0"><span class="ln">1</span><span class="kw">class</span> <span class="ty">GameAI</span> {</div>
+                <div class="cl" data-gstep="0"><span class="ln">2</span><span class="kw">public</span>: <span class="kw">void</span> <span class="fn">takeTurn</span>() { <span class="cm">// Template</span></div>
+                <div class="cl" data-gstep="1"><span class="ln">3</span>    <span class="fn">collectResources</span>();  <span class="cm">// Base (ثابت)</span></div>
+                <div class="cl" data-gstep="2"><span class="ln">4</span>    <span class="fn">buildStructures</span>();   <span class="cm">// Subclass</span></div>
+                <div class="cl" data-gstep="3"><span class="ln">5</span>    <span class="fn">buildUnits</span>();        <span class="cm">// Subclass</span></div>
+                <div class="cl" data-gstep="4"><span class="ln">6</span>    <span class="kw">if</span> (<span class="fn">shouldAttack</span>()) <span class="fn">sendAttack</span>();</div>
+                <div class="cl" data-gstep="0"><span class="ln">7</span>  }</div>
+                <div class="cl" data-gstep="0"><span class="ln">8</span><span class="kw">protected</span>:</div>
+                <div class="cl" data-gstep="0"><span class="ln">9</span>  <span class="kw">virtual void</span> <span class="fn">buildStructures</span>() = <span class="nm">0</span>;</div>
+                <div class="cl" data-gstep="0"><span class="ln">10</span>  <span class="kw">virtual void</span> <span class="fn">buildUnits</span>() = <span class="nm">0</span>;</div>
+                <div class="cl" data-gstep="0"><span class="ln">11</span>  <span class="kw">virtual bool</span> <span class="fn">shouldAttack</span>() { <span class="kw">return true</span>; }</div>
+                <div class="cl" data-gstep="0"><span class="ln">12</span>};</div>
+                <div class="cl" data-gstep="2"><span class="ln">13</span><span class="cm" id="g-sub-c1">// OrcAI::buildStructures() -> Iron Forge</span></div>
+                <div class="cl" data-gstep="3"><span class="ln">14</span><span class="cm" id="g-sub-c2">// OrcAI::buildUnits()      -> Orc Warriors</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Left Pane (52%): TRUE Live 2D Game Arena Canvas -->
+          <div class="bento-card" style="padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-family:var(--font-code); font-size:0.78rem; direction:ltr;">
+              <span class="pill rose" id="g-hud-hp" style="padding:2px 10px;">Enemy HP: 100%</span>
+              <span class="pill amber" id="g-hud-res" style="padding:2px 10px;">Gold: 0</span>
+              <span class="pill emerald" id="g-hud-units" style="padding:2px 10px;">Units: 0</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="game-canvas"></canvas>
+            </div>
+            <div class="stdout-strip" id="g-stdout">// Click "اجرای گرافیکی" to watch C++ Template Method drive the 2D Battle Arena...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 6: اجرای گرافیکی زنده ۲ — دنیای علم و مهندسی (REAL CANVAS)
+           ================================================================= -->
+      <section class="slide slide-with-bar" data-file="06_scientific_pipeline.cpp">
+        <div class="slide-bar">
+          <h2 class="slide-h2"><span>🛰️</span> <span class="grad">اجرای گرافیکی زنده ۲: پایپ‌لاین علمی و مهندسی</span></h2>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <button class="ctrl-btn active" id="sc-sat">🛰️ تله‌متری ماهواره (CSV)</button>
+            <button class="ctrl-btn" id="sc-eeg">🧠 سیگنال پزشکی (EEG)</button>
+            <div class="hook-switch" id="sc-hook-btn">
+              <span>applyNoiseFilter()</span>
+              <div class="sw-track on" id="sc-hook-sw"></div>
+            </div>
+            <button class="ctrl-btn run" id="sc-run">▶ اجرای پایپ‌لاین</button>
+            <button class="ctrl-btn" id="sc-step">⏭ گام‌به‌گام</button>
+            <button class="ctrl-btn" id="sc-reset">↺ ریست</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 48fr 52fr; gap:12px; min-height:0;">
+          <!-- Right Pane (48%): Synchronized C++ Scientific Pipeline Code -->
+          <div class="bento-card" style="padding:12px; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-weight:800; font-size:0.92rem; color:var(--accent-cyan);">کد پایپ‌لاین علمی ++C</span>
+              <span class="pill emerald" id="sc-exec-badge" style="font-family:var(--font-code); font-size:0.74rem; direction:ltr;">Idle</span>
+            </div>
+            <div class="code-panel">
+              <div class="code-head">
+                <div class="mac-dots"><span></span><span></span><span></span></div>
+                <span>ScientificPipeline.cpp</span>
+              </div>
+              <div class="code-body" id="sc-code">
+                <div class="cl" data-sstep="0"><span class="ln">1</span><span class="kw">class</span> <span class="ty">ScientificPipeline</span> {</div>
+                <div class="cl" data-sstep="0"><span class="ln">2</span><span class="kw">public</span>: <span class="kw">void</span> <span class="fn">process</span>() { <span class="cm">// Template</span></div>
+                <div class="cl" data-sstep="1"><span class="ln">3</span>    <span class="fn">acquireStream</span>();    <span class="cm">// Base (سنسور)</span></div>
+                <div class="cl" data-sstep="2"><span class="ln">4</span>    <span class="fn">parseRawData</span>();     <span class="cm">// Subclass</span></div>
+                <div class="cl" data-sstep="3"><span class="ln">5</span>    <span class="kw">if</span> (<span class="fn">applyNoiseFilter</span>()) <span class="fn">denoise</span>();</div>
+                <div class="cl" data-sstep="4"><span class="ln">6</span>    <span class="fn">detectAnomalies</span>();  <span class="cm">// Subclass</span></div>
+                <div class="cl" data-sstep="5"><span class="ln">7</span>    <span class="fn">generateReport</span>();   <span class="cm">// Base (گزارش)</span></div>
+                <div class="cl" data-sstep="0"><span class="ln">8</span>  }</div>
+                <div class="cl" data-sstep="0"><span class="ln">9</span><span class="kw">protected</span>:</div>
+                <div class="cl" data-sstep="0"><span class="ln">10</span>  <span class="kw">virtual void</span> <span class="fn">parseRawData</span>() = <span class="nm">0</span>;</div>
+                <div class="cl" data-sstep="0"><span class="ln">11</span>  <span class="kw">virtual void</span> <span class="fn">detectAnomalies</span>() = <span class="nm">0</span>;</div>
+                <div class="cl" data-sstep="0"><span class="ln">12</span>  <span class="kw">virtual bool</span> <span class="fn">applyNoiseFilter</span>() { <span class="kw">return true</span>; }</div>
+                <div class="cl" data-sstep="0"><span class="ln">13</span>};</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Left Pane (52%): Live Scientific Oscilloscope Canvas -->
+          <div class="bento-card" style="padding:12px;">
+            <div class="pipe-stages">
+              <div class="pipe-step" id="ps-1">1.Acquire</div>
+              <div class="pipe-step" id="ps-2">2.Parse</div>
+              <div class="pipe-step" id="ps-3">3.Denoise</div>
+              <div class="pipe-step" id="ps-4">4.Analyze</div>
+              <div class="pipe-step" id="ps-5">5.Export</div>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="sci-canvas"></canvas>
+            </div>
+            <div class="stdout-strip" id="sc-stdout">// Ready: Select Satellite Telemetry or Medical EEG and press Run...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 7: کاربردهای واقعی در صنعت و علم + تله معروف template
+           ================================================================= -->
+      <section class="slide slide-with-bar" data-file="07_realworld_pitfall.cpp">
+        <div class="slide-bar">
+          <h2 class="slide-h2"><span>🌍</span> <span class="grad">کاربردهای واقعی در صنعت و علم + تله معروف ++C</span></h2>
+          <span class="pill amber">Compile-Time vs Run-Time</span>
+        </div>
+
+        <div style="display:grid; grid-template-rows: 46fr 54fr; gap:12px; min-height:0;">
+          <!-- Top Row: 4 Real-World & Scientific Bento Cards -->
+          <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; min-height:0;">
+            <div class="bento-card">
+              <div class="card-title" style="color:var(--accent-blue);">🎮 Unreal Engine (C++)</div>
+              <p class="body-text" style="font-size:0.86rem;">چرخه کلاس <code>AActor</code>: موتور ترتیب <code>BeginPlay() → Tick() → EndPlay()</code> را مدیریت می‌کند و برنامه‌نویس فقط رفتار کاراکتر را می‌نویسد.</p>
+            </div>
+            <div class="bento-card">
+              <div class="card-title" style="color:var(--accent-emerald);">📱 فریم‌ورک Qt و Android</div>
+              <p class="body-text" style="font-size:0.86rem;">در Qt متدهای <code>paintEvent()</code> و در اندروید چرخه حیات <code>onCreate() → onStart() → onResume()</code> دقیقاً بر پایه این الگو هستند.</p>
+            </div>
+            <div class="bento-card">
+              <div class="card-title" style="color:var(--accent-purple);">🧪 GoogleTest (C++)</div>
+              <p class="body-text" style="font-size:0.86rem;">اجرای استاندارد هزاران تست خودکار با اسکلت ثابت <code>SetUp() → TestBody() → TearDown()</code> بدون تکرار کد آماده‌سازی.</p>
+            </div>
+            <div class="bento-card">
+              <div class="card-title" style="color:var(--accent-cyan);">🧬 هوش مصنوعی و علم داده</div>
+              <p class="body-text" style="font-size:0.86rem;">پایپ‌لاین آموزش مدل در PyTorch و پردازش سیگنال: <code>loadData() → preprocess() → trainStep() → evaluate()</code>.</p>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Pitfall Comparison (7 cols) + Pros/Cons & Badges (5 cols) -->
+          <div style="display:grid; grid-template-columns: 7fr 5fr; gap:12px; min-height:0;">
+            <div class="bento-card" style="border-color:rgba(251,191,36,0.4); gap:8px;">
+              <div class="card-title" style="color:var(--accent-amber);">🚨 هشدار حیاتی در ++C: تفاوت <code>template</code> با <code>Template Method</code></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; flex:1; min-height:0;">
+                <div class="code-panel">
+                  <div class="code-head"><span>template&lt;typename T&gt;</span><span style="color:var(--accent-purple);">Compile-Time</span></div>
+                  <div class="code-body" style="font-size:0.78rem;">
+                    <div class="cl"><span class="ln">1</span><span class="kw">template</span> &lt;<span class="kw">typename</span> <span class="ty">T</span>&gt;</div>
+                    <div class="cl"><span class="ln">2</span><span class="ty">T</span> <span class="fn">maxVal</span>(<span class="ty">T</span> a, <span class="ty">T</span> b) {</div>
+                    <div class="cl"><span class="ln">3</span>  <span class="kw">return</span> a &gt; b ? a : b;</div>
+                    <div class="cl"><span class="ln">4</span>} <span class="cm">// برنامه‌نویسی جنریک</span></div>
+                  </div>
+                </div>
+                <div class="code-panel">
+                  <div class="code-head"><span>Template Method</span><span style="color:var(--accent-emerald);">Run-Time OOP</span></div>
+                  <div class="code-body" style="font-size:0.78rem;">
+                    <div class="cl"><span class="ln">1</span><span class="kw">class</span> <span class="ty">Base</span> {</div>
+                    <div class="cl"><span class="ln">2</span>  <span class="kw">void</span> <span class="fn">run</span>() { <span class="fn">step</span>(); }</div>
+                    <div class="cl"><span class="ln">3</span>  <span class="kw">virtual void</span> <span class="fn">step</span>() = <span class="nm">0</span>;</div>
+                    <div class="cl"><span class="ln">4</span>}; <span class="cm">// وراثت و چندریختی</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bento-card" style="gap:8px;">
+              <div class="card-title" style="color:var(--accent-ice);">⚖️ مزایا، محدودیت و کلیدواژه‌ها</div>
+              <div style="display:flex; flex-direction:column; gap:5px; font-size:0.86rem;">
+                <div>✅ <strong>کاهش تکرار کد (DRY)</strong> و قفل ساختار الگوریتم</div>
+                <div>✅ <strong>اصل Open/Closed:</strong> توسعه آسان بدون دستکاری پایه</div>
+                <div>⚠️ <strong>محدودیت:</strong> وابستگی به وراثت و سختی ردیابی در مراحل زیاد</div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:7px; justify-content:center; padding-top:4px;">
+                <span class="pill blue" style="transform:rotate(-3deg);">#DRY</span>
+                <span class="pill amber" style="transform:rotate(3deg);">#HollywoodPrinciple</span>
+                <span class="pill emerald" style="transform:rotate(-2deg);">#NVI</span>
+                <span class="pill purple" style="transform:rotate(2deg);">#Virtual</span>
+                <span class="pill" style="transform:rotate(-2deg);">#HookMethod</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 8: جمع‌بندی، پرسش و پاسخ و گیت‌هاب
+           ================================================================= -->
+      <section class="slide slide-with-bar" data-file="08_summary_qa.cpp">
+        <div class="slide-bar">
+          <h2 class="slide-h2"><span>🚀</span> <span class="grad">جمع‌بندی، پرسش و پاسخ و گیت‌هاب</span></h2>
+          <span class="pill emerald" style="font-family:var(--font-code); direction:ltr;">return 0;</span>
+        </div>
+
+        <div style="display:grid; grid-template-rows: 34fr 66fr; gap:12px; min-height:0;">
+          <!-- Top Row: 3 Bold Numbered Summary Tiles -->
+          <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; min-height:0;">
+            <div class="bento-card" style="flex-direction:row; align-items:center; gap:14px;">
+              <span style="font-family:var(--font-code); font-size:2rem; font-weight:900; color:var(--accent-blue); opacity:0.85;">01</span>
+              <div>
+                <div style="font-weight:800; font-size:1rem;">اسکلت ثابت در کلاس پایه</div>
+                <div class="muted-text">متد غیرمجازی <code>templateMethod()</code> ترتیب اجرا را قفل می‌کند.</div>
+              </div>
+            </div>
+            <div class="bento-card" style="flex-direction:row; align-items:center; gap:14px;">
+              <span style="font-family:var(--font-code); font-size:2rem; font-weight:900; color:var(--accent-purple); opacity:0.85;">02</span>
+              <div>
+                <div style="font-weight:800; font-size:1rem;">جزئیات در زیرکلاس‌ها</div>
+                <div class="muted-text">توابع <code>virtual ... = 0</code> با <code>override</code> پیاده می‌شوند.</div>
+              </div>
+            </div>
+            <div class="bento-card" style="flex-direction:row; align-items:center; gap:14px;">
+              <span style="font-family:var(--font-code); font-size:2rem; font-weight:900; color:var(--accent-amber); opacity:0.85;">03</span>
+              <div>
+                <div style="font-weight:800; font-size:1rem;">انعطاف‌پذیری هوشمند</div>
+                <div class="muted-text"><code>Hook Methods</code> کنترل اختیاری مراحل را فراهم می‌کنند.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Interactive Professor Q&A (7 cols) + Frosted Ice-Blue GitHub Card (5 cols) -->
+          <div style="display:grid; grid-template-columns: 7fr 5fr; gap:12px; min-height:0;">
+            <div class="bento-card" style="gap: 8px; justify-content: flex-start;">
+              <div class="card-title" style="color:var(--accent-ice);">❓ سؤالات احتمالی استاد (برای مشاهده پاسخ کلیک کنید)</div>
+
+              <div class="qa-item open">
+                <button class="qa-q"><span>۱. چرا <code>templateMethod</code> را <code>virtual</code> نمی‌نویسیم؟</span><span>▾</span></button>
+                <div class="qa-a">چون هدف اصلی الگو قفل نگه داشتن ترتیب مراحل الگوریتم است. اگر virtual باشد، زیرکلاس می‌تواند کل ساختار را بازنویسی و خراب کند (رویکرد NVI).</div>
+              </div>
+
+              <div class="qa-item">
+                <button class="qa-q"><span>۲. چرا مخرب کلاس پایه (<code>~Base</code>) باید <code>virtual</code> باشد؟</span><span>▾</span></button>
+                <div class="qa-a">در ++C هنگام حذف یک شیء زیرکلاس از طریق اشاره‌گر کلاس پایه (<code>delete basePtr;</code>)، نبود مخرب مجازی باعث اجرا نشدن مخرب زیرکلاس و نشت حافظه (Memory Leak) می‌شود.</div>
+              </div>
+
+              <div class="qa-item">
+                <button class="qa-q"><span>۳. تفاوت Template Method با الگوی Strategy چیست؟</span><span>▾</span></button>
+                <div class="qa-a">Template Method بر پایه <strong>وراثت</strong> است و فقط بخشی از الگوریتم را در زیرکلاس تغییر می‌دهد؛ اما Strategy بر پایه <strong>ترکیب (Composition)</strong> است و کل الگوریتم را در زمان اجرا عوض می‌کند.</div>
+              </div>
+            </div>
+
+            <div class="bento-card bento-ice" style="align-items:center; text-align:center; justify-content:space-around;">
+              <svg width="54" height="54" viewBox="0 0 24 24" fill="#060a14" aria-label="GitHub">
+                <path d="M12 0.3a12 12 0 0 0-3.8 23.4c0.6 0.1 0.8-0.3 0.8-0.6v-2.2c-3.3 0.7-4-1.6-4-1.6-0.5-1.4-1.3-1.8-1.3-1.8-1.1-0.7 0.1-0.7 0.1-0.7 1.2 0.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 0.1-0.8 0.4-1.3 0.8-1.6-2.7-0.3-5.5-1.3-5.5-5.9 0-1.3 0.5-2.4 1.2-3.2-0.1-0.3-0.5-1.5 0.1-3.2 0 0 1-0.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2 0.6 1.7 0.2 2.9 0.1 3.2 0.8 0.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9 0.4 0.4 0.8 1.1 0.8 2.2v3.3c0.3 0.3 0.2 0.7 0.8 0.6A12 12 0 0 0 12 0.3z"/>
+              </svg>
+              <div>
+                <div style="font-size:1.35rem; font-weight:900;">سپاس از توجه شما! 🎓</div>
+                <div style="font-size:0.95rem; font-weight:700; margin-top:4px;">یاسین شیخ‌عبدی • دانشگاه شهید رجایی تهران</div>
+                <div style="font-size:0.82rem; opacity:0.8; margin-top:2px;">درس برنامه‌سازی پیشرفته — استاد نیکعهد</div>
+              </div>
+              <a class="ice-cta-pill" href="https://github.com/yasinsheykhabdi" target="_blank" rel="noopener noreferrer">
+                <span>github.com/yasinsheykhabdi</span>
+                <span class="ice-cta-arrow">↗</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 3. BOTTOM GLASS DOCK (INSIDE FLEX COLUMN — 0% OVERLAP) -->
+    <footer class="bottom-dock">
+      <div class="dock-group">
+        <button class="dock-btn" id="btn-prev" title="اسلاید قبلی (→)">→ قبلی</button>
+        <button class="dock-btn" id="btn-next" title="اسلاید بعدی (←)">بعدی ←</button>
+      </div>
+
+      <div class="dock-group">
+        <span style="font-family:var(--font-code); font-size:0.84rem; color:var(--accent-ice); direction:ltr;" id="dock-counter">01 / 08</span>
+        <div class="dock-dots" id="dock-dots"></div>
+      </div>
+
+      <div class="dock-group">
+        <button class="dock-timer" id="dock-timer" title="کلیک: شروع/توقف | دابل‌کلیک: ریست">⏱ 00:00</button>
+        <button class="dock-btn" id="btn-notes" title="یادداشت ارائه‌دهنده (N)">یادداشت</button>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Presenter Notes Drawer ('N') -->
+  <aside class="notes-drawer" id="notes-drawer">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.12); padding-bottom:6px;">
+      <strong style="color:var(--accent-ice);">🎙️ یادداشت ارائه‌دهنده (Speaker Notes)</strong>
+      <span class="pill amber" id="notes-time">زمان پیشنهادی: ۳۰ ثانیه</span>
+    </div>
+    <p id="notes-body" class="body-text"></p>
+  </aside>
+
+  <script>
+    /* =====================================================================
+       1. MOUSE-TRACKING SPOTLIGHT ON BENTO CARDS
+       ===================================================================== */
+    document.querySelectorAll('.bento-card').forEach((card) => {
+      card.addEventListener('mousemove', (e) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        card.style.setProperty('--my', `${e.clientY - r.top}px`);
+      });
+    });
+
+    /* =====================================================================
+       2. SLIDE NAVIGATION, HUD COMPILER TRANSITION & SPEAKER NOTES
+       ===================================================================== */
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const dockDots = document.getElementById('dock-dots');
+    const dockCounter = document.getElementById('dock-counter');
+    const hudFilename = document.getElementById('hud-filename');
+    const hudCompile = document.getElementById('hud-compile');
+    const hudProgress = document.getElementById('hud-progress');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+
+    const speakerNotes = [
+      { t: '۳۰ ثانیه', text: 'سلام خدمت استاد نیکعهد و هم‌کلاسی‌های عزیز. من یاسین شیخ‌عبدی هستم. امروز الگوی طراحی Template Method را در ++C همراه با دو شبیه‌سازی گرافیکی زنده (موتور بازی و پایپ‌لاین علمی) در زیر ۱۰ دقیقه بررسی می‌کنیم.' },
+      { t: '۱ دقیقه', text: 'با مثال شهودی چای و قهوه شروع می‌کنیم. روی دکمه «دم کردن» کلیک کنید تا مراحل پر شدن فنجان را ببینید. سپس با سوییچ «با الگو» نشان دهید چطور کد تکراری boilWater و pourInCup حذف می‌شود.' },
+      { t: '۱ دقیقه', text: 'در نمودار Hub-and-Spoke، هسته مرکزی AbstractClass کنترل جریان را در دست دارد. این همان اصل هالیوود است: کلاس پایه در زمان مناسب زیرکلاس‌ها را صدا می‌زند.' },
+      { t: '۱.۵ دقیقه', text: 'این ۵ کلیدواژه نکات طلایی امتحانی ++C هستند. روی هر کاشی کلیک کنید تا خطوط دقیقش در کد روشن شود؛ به‌خصوص غیرمجازی بودن متد قالب و مخرب مجازی برای جلوگیری از Memory Leak.' },
+      { t: '۲ دقیقه', text: 'اجرای گرافیکی اول در موتور بازی است: روی «اجرای گرافیکی» کلیک کنید تا چرخه takeTurn روی نقشه ۲بعدی اجرا شود. سپس کلید shouldAttack را خاموش کنید تا حالت سپر دفاعی را زنده نشان دهید.' },
+      { t: '۲ دقیقه', text: 'اجرای گرافیکی دوم در دنیای علم (ماهواره و EEG پزشکی) است: اسکنر لیزری Hook نویز سیگنال را زنده حذف می‌کند و ناهنجاری‌ها را روی اسیلوسکوپ تشخیص می‌دهد.' },
+      { t: '۱ دقیقه', text: 'در صنعت از Unreal Engine تا GoogleTest از این الگو استفاده می‌شود. مهم‌ترین تله در ++C را تأکید کنید: کلمه کلیدی template برای زمان کامپایل است، اما Template Method الگوی شیءگرای زمان اجراست.' },
+      { t: '۳۰ ثانیه', text: 'سه نکته جمع‌بندی را مرور کنید، به سؤالات احتمالی استاد در آکاردئون اشاره کنید و برای کدهای بیشتر به لینک گیت‌هاب خودتان ارجاع دهید.' }
+    ];
+
+    let cur = 0;
+    slides.forEach((_, i) => {
+      const d = document.createElement('button');
+      d.className = 'dock-dot' + (i === 0 ? ' active' : '');
+      d.title = `اسلاید ${i + 1}`;
+      d.addEventListener('click', () => goSlide(i));
+      dockDots.appendChild(d);
+    });
+
+    function updateNotes() {
+      document.getElementById('notes-time').textContent = `زمان پیشنهادی: ${speakerNotes[cur].t}`;
+      document.getElementById('notes-body').textContent = speakerNotes[cur].text;
+    }
+
+    function goSlide(idx) {
+      if (idx < 0 || idx >= slides.length || idx === cur) return;
+      slides[cur].classList.remove('active');
+      cur = idx;
+      slides[cur].classList.add('active');
+
+      const fname = slides[cur].dataset.file;
+      hudFilename.textContent = fname;
+      hudProgress.style.width = `${((cur + 1) / slides.length) * 100}%`;
+      dockCounter.textContent = `${String(cur + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+      btnPrev.disabled = cur === 0;
+      btnNext.disabled = cur === slides.length - 1;
+      document.querySelectorAll('.dock-dot').forEach((d, i) => d.classList.toggle('active', i === cur));
+      updateNotes();
+
+      // Compiler HUD flash
+      hudCompile.textContent = `g++ -std=c++20 ${fname} -o demo && ./demo [OK]`;
+      hudCompile.classList.add('flash');
+      setTimeout(() => hudCompile.classList.remove('flash'), 500);
+
+      // Resize canvases when entering Slide 5 or Slide 6
+      if (cur === 4) resizeGameCanvas();
+      if (cur === 5) resizeSciCanvas();
+    }
+
+    btnPrev.addEventListener('click', () => goSlide(cur - 1));
+    btnNext.addEventListener('click', () => goSlide(cur + 1));
+    btnPrev.disabled = true;
+    updateNotes();
+
+    /* =====================================================================
+       3. TIMER, NOTES, BACKGROUND TOGGLE, FULLSCREEN & RTL KEYBOARD
+       ===================================================================== */
+    const notesDrawer = document.getElementById('notes-drawer');
+    const bgCanvas = document.getElementById('bg-canvas');
+    const topNotes = document.getElementById('top-notes');
+    const topBg = document.getElementById('top-bg');
+    const topFs = document.getElementById('top-fs');
+    const dockTimer = document.getElementById('dock-timer');
+
+    function toggleNotes() {
+      notesDrawer.classList.toggle('open');
+      topNotes.classList.toggle('active', notesDrawer.classList.contains('open'));
+    }
+    function toggleBg() {
+      bgCanvas.classList.toggle('hidden-bg');
+      topBg.classList.toggle('active', !bgCanvas.classList.contains('hidden-bg'));
+    }
+    function toggleFs() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+
+    topNotes.addEventListener('click', toggleNotes);
+    document.getElementById('btn-notes').addEventListener('click', toggleNotes);
+    topBg.addEventListener('click', toggleBg);
+    topFs.addEventListener('click', toggleFs);
+
+    let secs = 0, tId = null;
+    function drawTimer() {
+      const m = String(Math.floor(secs / 60)).padStart(2, '0');
+      const s = String(secs % 60).padStart(2, '0');
+      dockTimer.textContent = `⏱ ${m}:${s}`;
+      dockTimer.classList.toggle('warn', secs >= 480 && secs < 600);
+      dockTimer.classList.toggle('over', secs >= 600);
+    }
+    dockTimer.addEventListener('click', () => {
+      if (tId) { clearInterval(tId); tId = null; }
+      else { tId = setInterval(() => { secs++; drawTimer(); }, 1000); }
+    });
+    dockTimer.addEventListener('dblclick', () => { clearInterval(tId); tId = null; secs = 0; drawTimer(); });
+
+    // RTL-friendly keyboard mapping: ArrowLeft = Next, ArrowRight = Previous
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goSlide(cur + 1); }
+      else if (e.key === 'ArrowRight' || e.key === 'PageUp') { e.preventDefault(); goSlide(cur - 1); }
+      else if (e.key >= '1' && e.key <= '8') goSlide(parseInt(e.key, 10) - 1);
+      else if (e.key.toLowerCase() === 'n') toggleNotes();
+      else if (e.key.toLowerCase() === 'b') toggleBg();
+      else if (e.key.toLowerCase() === 'f') toggleFs();
+    });
+
+    /* =====================================================================
+       4. SLIDE 2: BEVERAGE MACHINE ANIMATION & BEFORE/AFTER CODE
+       ===================================================================== */
+    let bevType = 'coffee', bevHook = true;
+    const s2Before = document.getElementById('s2-btn-before');
+    const s2After = document.getElementById('s2-btn-after');
+
+    function renderS2Code(mode) {
+      s2Before.classList.toggle('active', mode === 'before');
+      s2After.classList.toggle('active', mode === 'after');
+      const title = document.getElementById('s2-code-title');
+      const file = document.getElementById('s2-code-file');
+      const body = document.getElementById('s2-code-body');
+
+      if (mode === 'before') {
+        title.style.color = 'var(--accent-rose)';
+        title.textContent = '⚠️ مشکل: تکرار مراحل مشترک در دو کلاس';
+        file.textContent = 'DuplicatedCode.cpp';
+        body.innerHTML = `
+          <div class="cl"><span class="ln">1</span><span class="kw">class</span> <span class="ty">Coffee</span> {</div>
+          <div class="cl"><span class="ln">2</span>  <span class="kw">void</span> <span class="fn">prepare</span>() {</div>
+          <div class="cl hl-rose"><span class="ln">3</span>    <span class="fn">boilWater</span>();   <span class="cm">// کپی شده!</span></div>
+          <div class="cl"><span class="ln">4</span>    <span class="fn">brewCoffee</span>();</div>
+          <div class="cl hl-rose"><span class="ln">5</span>    <span class="fn">pourInCup</span>();   <span class="cm">// کپی شده!</span></div>
+          <div class="cl"><span class="ln">6</span>    <span class="fn">addSugar</span>();</div>
+          <div class="cl"><span class="ln">7</span>  }</div>
+          <div class="cl"><span class="ln">8</span>};</div>
+          <div class="cl"><span class="ln">9</span><span class="cm">// کلاس Tea دقیقاً خطوط 3 و 5 را تکرار می‌کند!</span></div>`;
+      } else {
+        title.style.color = 'var(--accent-emerald)';
+        title.textContent = '✅ راه‌حل: اسکلت قفل‌شده در کلاس پایه Beverage';
+        file.textContent = 'TemplateMethod.cpp';
+        body.innerHTML = `
+          <div class="cl"><span class="ln">1</span><span class="kw">class</span> <span class="ty">Beverage</span> {</div>
+          <div class="cl hl-emerald"><span class="ln">2</span><span class="kw">public</span>: <span class="kw">void</span> <span class="fn">prepareRecipe</span>() {</div>
+          <div class="cl hl-emerald"><span class="ln">3</span>    <span class="fn">boilWater</span>();   <span class="cm">// ثابت در پایه</span></div>
+          <div class="cl hl-blue"><span class="ln">4</span>    <span class="fn">brew</span>();        <span class="cm">// virtual = 0</span></div>
+          <div class="cl hl-emerald"><span class="ln">5</span>    <span class="fn">pourInCup</span>();   <span class="cm">// ثابت در پایه</span></div>
+          <div class="cl hl-amber"><span class="ln">6</span>    <span class="kw">if</span> (<span class="fn">wantsExtras</span>()) <span class="fn">addCondiments</span>();</div>
+          <div class="cl"><span class="ln">7</span>  }</div>
+          <div class="cl"><span class="ln">8</span>}; <span class="cm">// صفر درصد تکرار کد!</span></div>`;
+      }
+    }
+    s2Before.addEventListener('click', () => renderS2Code('before'));
+    s2After.addEventListener('click', () => renderS2Code('after'));
+    renderS2Code('before');
+
+    document.getElementById('bev-coffee').addEventListener('click', () => {
+      bevType = 'coffee';
+      document.getElementById('bev-coffee').classList.add('active');
+      document.getElementById('bev-tea').classList.remove('active');
+    });
+    document.getElementById('bev-tea').addEventListener('click', () => {
+      bevType = 'tea';
+      document.getElementById('bev-tea').classList.add('active');
+      document.getElementById('bev-coffee').classList.remove('active');
+    });
+    document.getElementById('bev-hook-btn').addEventListener('click', () => {
+      bevHook = !bevHook;
+      document.getElementById('bev-hook-sw').classList.toggle('on', bevHook);
+    });
+
+    document.getElementById('bev-run').addEventListener('click', () => {
+      const liq = document.getElementById('mug-liquid');
+      const steam = document.getElementById('mug-steam');
+      const extra = document.getElementById('mug-extra');
+      const lemon = document.getElementById('extra-lemon');
+      const sugar = document.getElementById('extra-sugar');
+      const steps = [1, 2, 3, 4].map(n => document.getElementById('bs-' + n));
+
+      steps.forEach(s => s.classList.remove('lit'));
+      steam.setAttribute('opacity', '0');
+      extra.setAttribute('opacity', '0');
+      liq.setAttribute('y', '145');
+      liq.setAttribute('height', '0');
+      liq.setAttribute('fill', bevType === 'coffee' ? '#78350f' : '#15803d');
+      lemon.style.display = bevType === 'tea' ? 'block' : 'none';
+      sugar.style.display = bevType === 'coffee' ? 'block' : 'none';
+
+      setTimeout(() => { steps[0].classList.add('lit'); steam.setAttribute('opacity', '1'); }, 120);
+      setTimeout(() => { steps[1].classList.add('lit'); liq.setAttribute('y', '105'); liq.setAttribute('height', '40'); }, 650);
+      setTimeout(() => { steps[2].classList.add('lit'); liq.setAttribute('y', '66'); liq.setAttribute('height', '79'); }, 1200);
+      setTimeout(() => {
+        if (bevHook) { steps[3].classList.add('lit'); extra.setAttribute('opacity', '1'); }
+      }, 1750);
+    });
+
+    /* =====================================================================
+       5. SLIDE 3: HUB-AND-SPOKE INTERACTIVE INSPECTOR
+       ===================================================================== */
+    const hubData = {
+      center: { t: '🔷 AbstractClass::templateMethod()', s: 'public: void templateMethod()', d: 'هسته مرکزی الگوست. ترتیب دقیق اجرای مراحل را قفل می‌کند، مراحل ثابت را خودش اجرا می‌کند و برای مراحل متغیر، زیرکلاس‌ها را صدا می‌زند.' },
+      fixed:  { t: '🟢 Fixed Steps (مراحل ثابت)', s: 'protected: void boilWater()', d: 'مراحلی که در همه زیرکلاس‌ها مشترک هستند. یک‌بار در کلاس پایه پیاده می‌شوند تا از تکرار کد جلوگیری شود.' },
+      prim:   { t: '⚡ Primitive Operations (= 0)', s: 'protected: virtual void brew() = 0;', d: 'توابع مجازی خالص که زیرکلاس‌ها موظف‌اند پیاده‌سازی اختصاصی خود را برای آن‌ها بنویسند.' },
+      hook:   { t: '🟠 Hook Methods (متدهای قلاب)', s: 'protected: virtual bool hook() { return true; }', d: 'متدهای اختیاری با پیاده‌سازی پیش‌فرض در پایه؛ زیرکلاس در صورت نیاز می‌تواند آن‌ها را بازنویسی کند.' },
+      sub:    { t: '🟣 Concrete Subclasses', s: 'class Tea : public Beverage', d: 'زیرکلاس‌هایی که مراحل متغیر را با کلیدواژه override پر می‌کنند، بدون آنکه ترتیب کلی الگوریتم را تغییر دهند.' }
+    };
+    document.querySelectorAll('.hub-node').forEach(node => {
+      node.addEventListener('click', () => {
+        const info = hubData[node.dataset.hub];
+        document.getElementById('hub-title').textContent = info.t;
+        document.getElementById('hub-syntax').textContent = info.s;
+        document.getElementById('hub-desc').textContent = info.d;
+      });
+    });
+
+    /* =====================================================================
+       6. SLIDE 4: GLOWING TECH TILES CODE INSPECTOR
+       ===================================================================== */
+    const s4Lines = document.querySelectorAll('#s4-code .cl');
+    document.querySelectorAll('.tech-tile').forEach(tile => {
+      tile.addEventListener('click', () => {
+        document.querySelectorAll('.tech-tile').forEach(t => t.classList.remove('active'));
+        tile.classList.add('active');
+        const nums = tile.dataset.lines.split(',');
+        const hl = tile.dataset.hl;
+        s4Lines.forEach(l => {
+          l.classList.remove('hl-blue', 'hl-emerald', 'hl-purple', 'hl-amber', 'hl-cyan');
+          if (nums.includes(l.dataset.ln)) l.classList.add(hl === 'hl-cyan' ? 'hl-blue' : hl);
+        });
+        document.getElementById('s4-exp').textContent = tile.dataset.exp;
+      });
+    });
+
+    /* =====================================================================
+       7. SLIDE 5: TRUE 60FPS 2D GAME AI BATTLE ARENA CANVAS
+       ===================================================================== */
+    const gCanvas = document.getElementById('game-canvas');
+    const gCtx = gCanvas.getContext('2d');
+    const gCodeLines = document.querySelectorAll('#g-code .cl');
+    const gStdout = document.getElementById('g-stdout');
+
+    const game = {
+      type: 'orc', hook: true, step: 0, timer: null,
+      gold: 0, hp: 100, structureBuilt: false, shieldOn: false, shake: 0,
+      orbs: [], units: [], projectiles: [], particles: []
+    };
+
+    function resizeGameCanvas() {
+      const rect = gCanvas.parentElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      gCanvas.width = rect.width * dpr;
+      gCanvas.height = rect.height * dpr;
+      gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function updateGameHUD() {
+      document.getElementById('g-hud-hp').textContent = `Enemy HP: ${game.hp}%`;
+      document.getElementById('g-hud-res').textContent = `Gold: ${game.gold}`;
+      document.getElementById('g-hud-units').textContent = `Units: ${game.units.length}`;
+    }
+
+    function gameReset() {
+      clearInterval(game.timer); game.timer = null;
+      game.step = 0; game.gold = 0; game.hp = 100;
+      game.structureBuilt = false; game.shieldOn = false; game.shake = 0;
+      game.orbs = []; game.units = []; game.projectiles = []; game.particles = [];
+      gCodeLines.forEach(l => l.classList.remove('hl-live'));
+      document.getElementById('g-exec-badge').textContent = 'Ready';
+      document.getElementById('g-sub-c1').textContent = game.type === 'orc' ? '// OrcAI::buildStructures() -> Iron Forge' : '// ElfAI::buildStructures() -> Moon Spire';
+      document.getElementById('g-sub-c2').textContent = game.type === 'orc' ? '// OrcAI::buildUnits()      -> Orc Warriors' : '// ElfAI::buildUnits()      -> Elf Archers';
+      gStdout.textContent = '// Ready: Press "اجرای گرافیکی" to run GameAI::takeTurn()...';
+      updateGameHUD();
+    }
+
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = Math.random() * 3.2 + 1;
+        game.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color });
+      }
+    }
+
+    function gameStep() {
+      game.step++;
+      if (game.step > 4) { clearInterval(game.timer); game.timer = null; return; }
+      gCodeLines.forEach(l => l.classList.toggle('hl-live', Number(l.dataset.gstep) === game.step));
+
+      const w = gCanvas.parentElement.clientWidth || 500;
+      const h = gCanvas.parentElement.clientHeight || 280;
+      const isOrc = game.type === 'orc';
+      const sub = isOrc ? 'OrcAI' : 'ElfAI';
+      const color = isOrc ? '#fb7185' : '#22d3ee';
+
+      if (game.step === 1) {
+        document.getElementById('g-exec-badge').textContent = 'Base::collectResources()';
+        gStdout.textContent = '[Base] GameAI::collectResources() -> Mining +250 Gold orbs...';
+        for (let i = 0; i < 10; i++) {
+          game.orbs.push({ x: w * 0.5, y: h * 0.16, tx: w * 0.84, ty: h * 0.56, t: -i * 0.08 });
+        }
+        game.gold = 250;
+      } else if (game.step === 2) {
+        document.getElementById('g-exec-badge').textContent = `${sub}::buildStructures()`;
+        gStdout.textContent = `[${sub}] buildStructures() -> Constructed ${isOrc ? 'Iron Forge' : 'Moon Spire'}!`;
+        game.structureBuilt = true;
+        spawnParticles(w * 0.72, h * 0.34, color, 22);
+      } else if (game.step === 3) {
+        document.getElementById('g-exec-badge').textContent = `${sub}::buildUnits()`;
+        gStdout.textContent = `[${sub}] buildUnits() -> Deployed 5 ${isOrc ? 'Orc Warriors' : 'Elf Archers'}!`;
+        for (let i = 0; i < 5; i++) {
+          game.units.push({
+            x: w * 0.82, y: h * 0.56,
+            tx: w * 0.58 + (i % 2) * 24,
+            ty: h * 0.3 + i * (h * 0.11),
+            color
+          });
+        }
+      } else if (game.step === 4) {
+        if (game.hook) {
+          document.getElementById('g-exec-badge').textContent = `Hook ON -> ${sub}::sendAttack()`;
+          gStdout.textContent = `[Hook=true] ${sub}::sendAttack() -> Launching ${isOrc ? 'Fiery Boulders' : 'Arcane Arrows'}! Enemy HP -55%`;
+          game.units.forEach((u, idx) => {
+            setTimeout(() => {
+              game.projectiles.push({ x: u.x, y: u.y, tx: w * 0.15, ty: h * 0.55, color: isOrc ? '#fbbf24' : '#38bdf8', hit: false });
+            }, idx * 140);
+          });
+        } else {
+          document.getElementById('g-exec-badge').textContent = 'Hook OFF -> Defense Mode';
+          gStdout.textContent = '[Hook=false] shouldAttack() returned false -> Hexagonal Shield Activated!';
+          game.shieldOn = true;
+        }
+      }
+      updateGameHUD();
+    }
+
+    function renderGameLoop() {
+      const w = gCanvas.parentElement.clientWidth;
+      const h = gCanvas.parentElement.clientHeight;
+      if (w > 0 && h > 0) {
+        gCtx.save();
+        if (game.shake > 0.2) {
+          gCtx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
+          game.shake *= 0.86;
+        }
+        gCtx.clearRect(0, 0, w, h);
+
+        // Tactical Grid
+        gCtx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+        gCtx.lineWidth = 1;
+        for (let x = 0; x < w; x += 28) { gCtx.beginPath(); gCtx.moveTo(x, 0); gCtx.lineTo(x, h); gCtx.stroke(); }
+        for (let y = 0; y < h; y += 28) { gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(w, y); gCtx.stroke(); }
+
+        // Resource Mine (Top Center)
+        gCtx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+        gCtx.strokeStyle = '#fbbf24';
+        gCtx.lineWidth = 2;
+        gCtx.beginPath(); gCtx.arc(w * 0.5, h * 0.16, 18, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+        gCtx.fillStyle = '#fde68a'; gCtx.font = 'bold 11px JetBrains Mono'; gCtx.textAlign = 'center';
+        gCtx.fillText('MINE', w * 0.5, h * 0.16 + 4);
+
+        // Enemy Fortress (Left)
+        gCtx.fillStyle = 'rgba(251, 113, 133, 0.18)';
+        gCtx.strokeStyle = '#fb7185';
+        gCtx.fillRect(w * 0.08, h * 0.42, 46, 56);
+        gCtx.strokeRect(w * 0.08, h * 0.42, 46, 56);
+        gCtx.fillStyle = '#fecdd3'; gCtx.fillText('ENEMY', w * 0.08 + 23, h * 0.42 - 8);
+        // Enemy HP Bar
+        gCtx.fillStyle = '#1e293b'; gCtx.fillRect(w * 0.08, h * 0.42 + 62, 46, 7);
+        gCtx.fillStyle = '#fb7185'; gCtx.fillRect(w * 0.08, h * 0.42 + 62, 46 * (game.hp / 100), 7);
+
+        // Friendly Base (Right)
+        const baseColor = game.type === 'orc' ? '#f97316' : '#38bdf8';
+        gCtx.fillStyle = game.type === 'orc' ? 'rgba(249, 115, 22, 0.18)' : 'rgba(56, 189, 248, 0.18)';
+        gCtx.strokeStyle = baseColor;
+        gCtx.fillRect(w * 0.80, h * 0.44, 48, 54);
+        gCtx.strokeRect(w * 0.80, h * 0.44, 48, 54);
+        gCtx.fillStyle = '#e0f2fe'; gCtx.fillText(game.type === 'orc' ? 'ORC BASE' : 'ELF BASE', w * 0.80 + 24, h * 0.44 - 8);
+
+        // Built Structure
+        if (game.structureBuilt) {
+          const sx = w * 0.72, sy = h * 0.34;
+          gCtx.fillStyle = game.type === 'orc' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(34, 211, 238, 0.25)';
+          gCtx.strokeStyle = game.type === 'orc' ? '#ef4444' : '#22d3ee';
+          gCtx.beginPath(); gCtx.arc(sx, sy, 16, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+          gCtx.fillStyle = '#fff'; gCtx.fillText(game.type === 'orc' ? 'FORGE' : 'SPIRE', sx, sy - 20);
+        }
+
+        // Flying Gold Orbs
+        game.orbs.forEach(o => {
+          o.t += 0.035;
+          if (o.t > 0 && o.t < 1) {
+            const cx = o.x + (o.tx - o.x) * o.t;
+            const cy = o.y + (o.ty - o.y) * o.t - Math.sin(o.t * Math.PI) * 35;
+            gCtx.fillStyle = '#fbbf24';
+            gCtx.beginPath(); gCtx.arc(cx, cy, 4.5, 0, Math.PI * 2); gCtx.fill();
+          }
+        });
+
+        // Units
+        game.units.forEach(u => {
+          u.x += (u.tx - u.x) * 0.09;
+          u.y += (u.ty - u.y) * 0.09;
+          gCtx.fillStyle = u.color;
+          gCtx.beginPath(); gCtx.arc(u.x, u.y, 7, 0, Math.PI * 2); gCtx.fill();
+          gCtx.strokeStyle = '#fff'; gCtx.lineWidth = 1.5; gCtx.stroke();
+        });
+
+        // Projectiles
+        game.projectiles.forEach(p => {
+          if (p.hit) return;
+          p.x += (p.tx - p.x) * 0.14;
+          p.y += (p.ty - p.y) * 0.14;
+          gCtx.fillStyle = p.color;
+          gCtx.beginPath(); gCtx.arc(p.x, p.y, 5, 0, Math.PI * 2); gCtx.fill();
+          if (Math.hypot(p.tx - p.x, p.ty - p.y) < 14) {
+            p.hit = true;
+            game.hp = Math.max(45, game.hp - 11);
+            game.shake = 7;
+            spawnParticles(p.tx, p.ty, p.color, 14);
+            updateGameHUD();
+          }
+        });
+
+        // Defensive Shield Dome (Hook OFF)
+        if (game.shieldOn) {
+          gCtx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+          gCtx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+          gCtx.lineWidth = 2.5;
+          gCtx.beginPath(); gCtx.arc(w * 0.82, h * 0.56, 56, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+          gCtx.fillStyle = '#7dd3fc'; gCtx.fillText('DEFENSE SHIELD ACTIVE', w * 0.5, h * 0.88);
+        }
+
+        // Particles
+        game.particles.forEach(pt => {
+          pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.03;
+          if (pt.life > 0) {
+            gCtx.globalAlpha = pt.life;
+            gCtx.fillStyle = pt.color;
+            gCtx.beginPath(); gCtx.arc(pt.x, pt.y, 2.8, 0, Math.PI * 2); gCtx.fill();
+            gCtx.globalAlpha = 1;
+          }
+        });
+        game.particles = game.particles.filter(pt => pt.life > 0);
+        gCtx.restore();
+      }
+      requestAnimationFrame(renderGameLoop);
+    }
+
+    document.getElementById('g-orc').addEventListener('click', () => { game.type = 'orc'; document.getElementById('g-orc').classList.add('active'); document.getElementById('g-elf').classList.remove('active'); gameReset(); });
+    document.getElementById('g-elf').addEventListener('click', () => { game.type = 'elf'; document.getElementById('g-elf').classList.add('active'); document.getElementById('g-orc').classList.remove('active'); gameReset(); });
+    document.getElementById('g-hook-btn').addEventListener('click', () => { game.hook = !game.hook; document.getElementById('g-hook-sw').classList.toggle('on', game.hook); });
+    document.getElementById('g-step').addEventListener('click', gameStep);
+    document.getElementById('g-reset').addEventListener('click', gameReset);
+    document.getElementById('g-run').addEventListener('click', () => { gameReset(); gameStep(); game.timer = setInterval(gameStep, 850); });
+
+    /* =====================================================================
+       8. SLIDE 6: TRUE LIVE SCIENTIFIC OSCILLOSCOPE PIPELINE CANVAS
+       ===================================================================== */
+    const sCanvas = document.getElementById('sci-canvas');
+    const sCtx = sCanvas.getContext('2d');
+    const sCodeLines = document.querySelectorAll('#sc-code .cl');
+    const sStdout = document.getElementById('sc-stdout');
+
+    const sci = {
+      mode: 'sat', hook: true, step: 0, timer: null,
+      phase: 0, scanX: 0, scanning: false, denoised: false, anomalies: false, reported: false
+    };
+
+    function resizeSciCanvas() {
+      const rect = sCanvas.parentElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      sCanvas.width = rect.width * dpr;
+      sCanvas.height = rect.height * dpr;
+      sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function sciReset() {
+      clearInterval(sci.timer); sci.timer = null;
+      sci.step = 0; sci.scanX = 0; sci.scanning = false; sci.denoised = false; sci.anomalies = false; sci.reported = false;
+      sCodeLines.forEach(l => l.classList.remove('hl-live'));
+      [1, 2, 3, 4, 5].forEach(n => document.getElementById('ps-' + n).className = 'pipe-step');
+      document.getElementById('sc-exec-badge').textContent = 'Idle';
+      sStdout.textContent = `// Ready: Target = ${sci.mode === 'sat' ? 'SatelliteCSVAnalyzer' : 'MedicalEEGAnalyzer'}`;
+    }
+
+    function sciStep() {
+      sci.step++;
+      if (sci.step > 5) { clearInterval(sci.timer); sci.timer = null; return; }
+      sCodeLines.forEach(l => l.classList.toggle('hl-live', Number(l.dataset.sstep) === sci.step));
+      const sub = sci.mode === 'sat' ? 'SatelliteCSV' : 'MedicalEEG';
+
+      if (sci.step === 1) {
+        document.getElementById('ps-1').classList.add('active-base');
+        document.getElementById('sc-exec-badge').textContent = 'Base::acquireStream()';
+        sStdout.textContent = '[Base] acquireStream() -> Receiving live sensor packets (1024 Hz)...';
+      } else if (sci.step === 2) {
+        document.getElementById('ps-2').classList.add('active-sub');
+        document.getElementById('sc-exec-badge').textContent = `${sub}::parseRawData()`;
+        sStdout.textContent = sci.mode === 'sat' ? '[SatelliteCSV] parseRawData() -> Decoded Orbit/Solar CSV frames.' : '[MedicalEEG] parseRawData() -> Decoded JSON Alpha/Beta brainwaves.';
+      } else if (sci.step === 3) {
+        if (sci.hook) {
+          document.getElementById('ps-3').classList.add('active-hook');
+          document.getElementById('sc-exec-badge').textContent = 'Hook ON -> denoise()';
+          sStdout.textContent = '[Hook=true] denoise() -> Laser Kalman filter active! SNR improved +18dB.';
+          sci.scanning = true; sci.scanX = 0;
+        } else {
+          document.getElementById('ps-3').classList.add('active-skip');
+          document.getElementById('sc-exec-badge').textContent = 'Hook OFF -> Raw Mode';
+          sStdout.textContent = '[Hook=false] applyNoiseFilter() bypassed -> Analyzing raw noisy signal.';
+        }
+      } else if (sci.step === 4) {
+        document.getElementById('ps-4').classList.add('active-sub');
+        document.getElementById('sc-exec-badge').textContent = `${sub}::detectAnomalies()`;
+        sStdout.textContent = sci.mode === 'sat' ? '[SatelliteCSV] Anomaly locked: Solar Flare Spike detected!' : '[MedicalEEG] Peak locked: High-Frequency Alpha Wave Spike!';
+        sci.anomalies = true;
+      } else if (sci.step === 5) {
+        document.getElementById('ps-5').classList.add('active-base');
+        document.getElementById('sc-exec-badge').textContent = 'Base::generateReport()';
+        sStdout.textContent = '[Base] generateReport() -> Spectrum chart rendered & [REPORT EXPORTED]';
+        sci.reported = true;
+      }
+    }
+
+    function renderSciLoop() {
+      const w = sCanvas.parentElement.clientWidth;
+      const h = sCanvas.parentElement.clientHeight;
+      if (w > 0 && h > 0) {
+        sci.phase += 0.045;
+        sCtx.clearRect(0, 0, w, h);
+
+        // Oscilloscope Grid
+        sCtx.strokeStyle = 'rgba(34, 211, 238, 0.08)';
+        sCtx.lineWidth = 1;
+        for (let x = 0; x < w; x += 32) { sCtx.beginPath(); sCtx.moveTo(x, 0); sCtx.lineTo(x, h); sCtx.stroke(); }
+        for (let y = 0; y < h; y += 28) { sCtx.beginPath(); sCtx.moveTo(0, y); sCtx.lineTo(w, y); sCtx.stroke(); }
+
+        if (sci.step >= 1 && sci.step < 2) {
+          // Flowing binary packets
+          sCtx.fillStyle = '#34d399';
+          sCtx.font = '12px JetBrains Mono';
+          for (let i = 0; i < 6; i++) {
+            const px = ((sci.phase * 65 + i * 95) % (w + 60)) - 30;
+            sCtx.fillText(i % 2 ? '0xA4F1' : '011010', px, h * 0.5 + Math.sin(i + sci.phase) * 24);
+          }
+        }
+
+        if (sci.step >= 2) {
+          if (sci.scanning) {
+            sci.scanX += w * 0.022;
+            if (sci.scanX >= w) { sci.scanning = false; sci.denoised = true; }
+          }
+          const midY = h * 0.52;
+          const waveColor = sci.mode === 'sat' ? '#38bdf8' : '#c084fc';
+
+          // Draw Waveform
+          sCtx.beginPath();
+          sCtx.strokeStyle = waveColor;
+          sCtx.lineWidth = 2.2;
+          for (let x = 0; x < w; x += 3) {
+            const isClean = sci.denoised || (sci.scanning && x < sci.scanX);
+            const baseWave = Math.sin(x * 0.032 + sci.phase) * (h * 0.22) + Math.sin(x * 0.075) * (h * 0.07);
+            const noise = isClean ? 0 : (Math.sin(x * 0.45 + sci.phase * 3) * 14);
+            const y = midY + baseWave + noise;
+            if (x === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+          }
+          sCtx.stroke();
+
+          // Laser Scanner Beam
+          if (sci.scanning) {
+            sCtx.strokeStyle = '#fbbf24';
+            sCtx.lineWidth = 3;
+            sCtx.beginPath(); sCtx.moveTo(sci.scanX, 0); sCtx.lineTo(sci.scanX, h); sCtx.stroke();
+          }
+
+          // Anomaly Target Markers
+          if (sci.anomalies) {
+            const ax = w * 0.64, ay = midY - h * 0.22;
+            const pulse = 10 + Math.sin(sci.phase * 3) * 4;
+            sCtx.strokeStyle = '#fb7185';
+            sCtx.lineWidth = 2;
+            sCtx.beginPath(); sCtx.arc(ax, ay, pulse, 0, Math.PI * 2); sCtx.stroke();
+            sCtx.fillStyle = '#fecdd3'; sCtx.font = 'bold 11px JetBrains Mono';
+            sCtx.fillText(sci.mode === 'sat' ? 'SOLAR FLARE SPIKE' : 'ALPHA PEAK DETECTED', ax - 55, ay - 16);
+          }
+
+          // Exported Mini Spectrum Chart
+          if (sci.reported) {
+            const bx = 14, by = h - 46;
+            sCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            sCtx.fillRect(bx, by, 145, 36);
+            sCtx.strokeStyle = '#34d399';
+            sCtx.strokeRect(bx, by, 145, 36);
+            [12, 22, 16, 26, 18].forEach((bh, i) => {
+              sCtx.fillStyle = '#34d399';
+              sCtx.fillRect(bx + 10 + i * 12, by + 30 - bh, 8, bh);
+            });
+            sCtx.fillStyle = '#34d399'; sCtx.font = 'bold 10px JetBrains Mono';
+            sCtx.fillText('EXPORTED', bx + 78, by + 22);
+          }
+        }
+      }
+      requestAnimationFrame(renderSciLoop);
+    }
+
+    document.getElementById('sc-sat').addEventListener('click', () => { sci.mode = 'sat'; document.getElementById('sc-sat').classList.add('active'); document.getElementById('sc-eeg').classList.remove('active'); sciReset(); });
+    document.getElementById('sc-eeg').addEventListener('click', () => { sci.mode = 'eeg'; document.getElementById('sc-eeg').classList.add('active'); document.getElementById('sc-sat').classList.remove('active'); sciReset(); });
+    document.getElementById('sc-hook-btn').addEventListener('click', () => { sci.hook = !sci.hook; document.getElementById('sc-hook-sw').classList.toggle('on', sci.hook); });
+    document.getElementById('sc-step').addEventListener('click', sciStep);
+    document.getElementById('sc-reset').addEventListener('click', sciReset);
+    document.getElementById('sc-run').addEventListener('click', () => { sciReset(); sciStep(); sci.timer = setInterval(sciStep, 900); });
+
+    /* =====================================================================
+       9. SLIDE 8: INTERACTIVE Q&A ACCORDION
+       ===================================================================== */
+    document.querySelectorAll('.qa-q').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = btn.parentElement;
+        const wasOpen = item.classList.contains('open');
+        document.querySelectorAll('.qa-item').forEach(i => i.classList.remove('open'));
+        if (!wasOpen) item.classList.add('open');
+      });
+    });
+
+    /* =====================================================================
+       10. BACKGROUND STARRY C++ CANVAS & INITIALIZATION
+       ===================================================================== */
+    const bgCtx = bgCanvas.getContext('2d');
+    const tokens = ['virtual', 'override', '= 0', '::', '->', '#include', 'C++20'];
+    let stars = [], glyphs = [];
+
+    function initBg() {
+      bgCanvas.width = window.innerWidth;
+      bgCanvas.height = window.innerHeight;
+      stars = Array.from({ length: 50 }, () => ({
+        x: Math.random() * bgCanvas.width, y: Math.random() * bgCanvas.height,
+        r: Math.random() * 1.4 + 0.4, a: Math.random() * 0.5 + 0.15, vy: Math.random() * 0.12 + 0.04
+      }));
+      glyphs = Array.from({ length: 14 }, () => ({
+        x: Math.random() * bgCanvas.width, y: Math.random() * bgCanvas.height,
+        t: tokens[Math.floor(Math.random() * tokens.length)],
+        vy: Math.random() * 0.18 + 0.06, a: Math.random() * 0.06 + 0.03
+      }));
+    }
+
+    function drawBg() {
+      bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+      stars.forEach(s => {
+        bgCtx.fillStyle = `rgba(224,242,254,${s.a})`;
+        bgCtx.beginPath(); bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); bgCtx.fill();
+        s.y -= s.vy; if (s.y < -5) { s.y = bgCanvas.height + 5; s.x = Math.random() * bgCanvas.width; }
+      });
+      bgCtx.font = '12px "JetBrains Mono", monospace';
+      glyphs.forEach(g => {
+        bgCtx.fillStyle = `rgba(147,197,253,${g.a})`;
+        bgCtx.fillText(g.t, g.x, g.y);
+        g.y -= g.vy; if (g.y < -20) { g.y = bgCanvas.height + 20; g.x = Math.random() * bgCanvas.width; }
+      });
+      requestAnimationFrame(drawBg);
+    }
+
+    window.addEventListener('resize', () => {
+      initBg();
+      if (cur === 4) resizeGameCanvas();
+      if (cur === 5) resizeSciCanvas();
+    });
+
+    window.onload = function () {
+      initBg();
+      drawBg();
+      resizeGameCanvas();
+      resizeSciCanvas();
+      renderGameLoop();
+      renderSciLoop();
+    };
+  </script>
+</body>
+</html>
